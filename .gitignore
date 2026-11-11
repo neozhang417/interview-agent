@@ -1,15 +1,37 @@
-# Binaries for programs and plugins
+# ===== 环境变量与密钥 =====
+.env
+.env.*
+*.env
+!.env.example
+
+# ===== 编译产物 =====
+bin/
 *.exe
 *.exe~
 *.dll
 *.so
 *.dylib
-
-# Test binary, built with `go test -c`
 *.test
-
-# Output of the go coverage tool, specifically when used with LiteIDE
 *.out
+interview-agent
 
-# Dependency directories (remove the comment below to include it)
-# vendor/
+# ===== 本地部署配置（不随仓库分发）=====
+docker-compose.yml
+
+# ===== IDE =====
+.idea/
+.vscode/
+
+# ===== 系统文件 =====
+.DS_Store
+Thumbs.db
+
+# ===== 日志与临时文件 =====
+*.log
+logs/
+tmp/
+*.tmp
+
+# ===== 测试覆盖率 =====
+coverage.out
+coverage.html
