@@ -35,3 +35,12 @@ tmp/
 # ===== 测试覆盖率 =====
 coverage.out
 coverage.html
+
+# ===== 面试自测题（本地作答，不提交）=====
+test/
+
+# ===== 会话 spec（本地跨会话记录，不提交）=====
+spec/
+
+# ===== 本地 Claude 约定文件（不提交）=====
+CLAUDE.md
