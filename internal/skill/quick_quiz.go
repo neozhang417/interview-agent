@@ -101,6 +101,11 @@ func (q *QuickQuizSkill) handleStart(ctx context.Context, input string, existing
 		questions = append(questions, extra...)
 	}
 
+	// 题库和 LLM 都没能提供题目时直接报错，避免后续 questions[0] 越界 panic
+	if len(questions) == 0 {
+		return nil, fmt.Errorf("quick_quiz: 没有获取到可用题目")
+	}
+
 	state.Data["phase"] = "answering"
 	state.Data["topic"] = topic
 	state.Data["current"] = 0
