@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"log"
 	"os"
 	"strings"
@@ -40,8 +41,8 @@ type Orchestrator struct {
 	longTermMem  *memory.LongTermMemory
 
 	// RAG 多路召回
-	milvusStore *rag.MilvusStore // Milvus 向量存储（支持按用户过滤）
-	bm25Manager *rag.BM25Manager // BM25 按用户管理
+	milvusStore *rag.MilvusStore   // Milvus 向量存储（支持按用户过滤）
+	bm25Manager *rag.BM25Manager   // BM25 按用户管理
 	reranker    rag.RerankStrategy // 重排策略（LLM / cross-encoder / none，可切换）
 
 	// 持久化
@@ -113,12 +114,14 @@ func NewOrchestrator(cfg *OrchestratorConfig) *Orchestrator {
 
 // InterviewCallbacks 面试过程回调，用于 CLI/Web 等不同界面
 type InterviewCallbacks struct {
-	OnStageChange func(stage string, msg string)
-	OnQuestion    func(questionNum int, content string)
-	OnScore       func(score *agent.AnswerScore)
-	OnReport      func(report string)
-	OnReviewPlan  func(plan string)
-	GetUserAnswer func() (string, error)
+	OnStageChange   func(stage string, msg string)
+	OnQuestionStart func(questionNum int)                 // 流式提问开始
+	OnQuestionDelta func(delta string)                    // 流式提问增量
+	OnQuestion      func(questionNum int, content string) // 完整题目（流式结束后仍会发送）
+	OnScore         func(score *agent.AnswerScore)
+	OnReport        func(report string)
+	OnReviewPlan    func(plan string)
+	GetUserAnswer   func() (string, error)
 }
 
 // interviewCtx 单次面试的上下文持有者。
@@ -452,8 +455,8 @@ func (o *Orchestrator) nodeInterview(ctx context.Context, ic *interviewCtx) erro
 		log.Printf("[难度调节] 第%d题 type=%s 抽取难度=%s (上一题后 连对%d/连错%d) 来源=%s",
 			asked, q.Type, difficulty, sched.consecRight, sched.consecWrong, q.Source)
 
-		// 面试官提问
-		questionText, err := o.interviewer.AskQuestion(ctx, state, &q, jdAnalysis.Position)
+		// 面试官提问（优先流式输出，失败时回退到一次性生成）
+		questionText, err := o.askQuestion(ctx, state, &q, jdAnalysis.Position, asked, ic.cb)
 		if err != nil {
 			return fmt.Errorf("orchestrator: ask question %d: %w", asked, err)
 		}
@@ -703,6 +706,57 @@ func (o *Orchestrator) nodeReviewPlan(ctx context.Context, ic *interviewCtx) err
 
 	ic.cb.OnStageChange("completed", "面试流程全部完成！")
 	return nil
+}
+
+// askQuestion 优先流式生成面试题，并把增量推给前端。
+// 流式不可用或首个增量前失败时，回退到普通生成，保证面试不中断。
+func (o *Orchestrator) askQuestion(
+	ctx context.Context,
+	state *imodel.InterviewState,
+	q *imodel.PlannedQuestion,
+	position string,
+	questionNum int,
+	cb *InterviewCallbacks,
+) (string, error) {
+	stream, err := o.interviewer.AskQuestionStream(ctx, state, q, position)
+	if err != nil {
+		return o.interviewer.AskQuestion(ctx, state, q, position)
+	}
+	defer stream.Close()
+
+	var sb strings.Builder
+	started := false
+	for {
+		chunk, recvErr := stream.Recv()
+		if errors.Is(recvErr, io.EOF) {
+			break
+		}
+		if recvErr != nil {
+			// 已经输出一部分时保留已有内容，避免整题丢失
+			if sb.Len() > 0 {
+				return sb.String(), nil
+			}
+			return o.interviewer.AskQuestion(ctx, state, q, position)
+		}
+		if chunk == nil || chunk.Content == "" {
+			continue
+		}
+		if !started {
+			started = true
+			if cb.OnQuestionStart != nil {
+				cb.OnQuestionStart(questionNum)
+			}
+		}
+		sb.WriteString(chunk.Content)
+		if cb.OnQuestionDelta != nil {
+			cb.OnQuestionDelta(chunk.Content)
+		}
+	}
+
+	if sb.Len() == 0 {
+		return o.interviewer.AskQuestion(ctx, state, q, position)
+	}
+	return sb.String(), nil
 }
 
 // formatRAGDocs 格式化 RAG 召回的文档作为出题参考

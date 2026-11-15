@@ -14,11 +14,11 @@ import (
 
 	"github.com/gorilla/websocket"
 
+	"github.com/cloudwego/eino/schema"
 	"interview-agent/internal/agent"
 	"interview-agent/internal/graph"
 	"interview-agent/internal/loader"
 	"interview-agent/internal/skill"
-	"github.com/cloudwego/eino/schema"
 )
 
 // ClientMsg 客户端消息
@@ -33,27 +33,27 @@ type ClientMsg struct {
 
 // ServerMsg 服务端消息
 type ServerMsg struct {
-	Type            string              `json:"type"`
-	Content         string              `json:"content,omitempty"`
-	Stage           string              `json:"stage,omitempty"`
-	Message         string              `json:"message,omitempty"`
-	QuestionNum     int                 `json:"question_num,omitempty"`
-	Score           float64             `json:"score,omitempty"`
-	Feedback        string              `json:"feedback,omitempty"`
-	KeyPointsHit    []string            `json:"key_points_hit,omitempty"`
-	KeyPointsMissed []string            `json:"key_points_missed,omitempty"`
+	Type            string   `json:"type"`
+	Content         string   `json:"content,omitempty"`
+	Stage           string   `json:"stage,omitempty"`
+	Message         string   `json:"message,omitempty"`
+	QuestionNum     int      `json:"question_num,omitempty"`
+	Score           float64  `json:"score,omitempty"`
+	Feedback        string   `json:"feedback,omitempty"`
+	KeyPointsHit    []string `json:"key_points_hit,omitempty"`
+	KeyPointsMissed []string `json:"key_points_missed,omitempty"`
 }
 
 // WSSession 单个 WebSocket 会话
 type WSSession struct {
-	conn         *websocket.Conn
-	cfg          *ServerConfig
-	userID       string
-	chatHistory  []*schema.Message
-	mu           sync.Mutex
-	answerCh     chan string
-	activeSkill  skill.Skill      // 当前激活的 Skill（nil 表示无）
-	skillState   *skill.SkillState // 当前 Skill 的交互状态
+	conn        *websocket.Conn
+	cfg         *ServerConfig
+	userID      string
+	chatHistory []*schema.Message
+	mu          sync.Mutex
+	answerCh    chan string
+	activeSkill skill.Skill       // 当前激活的 Skill（nil 表示无）
+	skillState  *skill.SkillState // 当前 Skill 的交互状态
 }
 
 // NewWSSession 创建会话
@@ -182,10 +182,27 @@ func (ws *WSSession) handleChat(content string) {
 		chatContent = "以下是用户提供的内容：\n\n" + resolved
 	}
 
-	resp, err := ws.cfg.ChatAgent.Chat(ctx, ws.chatHistory, chatContent)
+	// 优先流式输出：chat_start → 多个 chat_delta → chat_reply（完整内容）
+	started := false
+	resp, err := ws.cfg.ChatAgent.ChatStream(ctx, ws.chatHistory, chatContent, func(delta string) {
+		if !started {
+			started = true
+			ws.sendMsg(ServerMsg{Type: "chat_start"})
+		}
+		ws.sendMsg(ServerMsg{Type: "chat_delta", Content: delta})
+	})
 	if err != nil {
-		ws.sendError("聊天处理失败: " + err.Error())
-		return
+		if !started {
+			// 首个增量前失败，回退到非流式生成
+			resp, err = ws.cfg.ChatAgent.Chat(ctx, ws.chatHistory, chatContent)
+		} else if resp != "" {
+			// 已输出部分内容：先收尾，避免前端一直停留在流式态
+			ws.sendMsg(ServerMsg{Type: "chat_reply", Content: resp})
+		}
+		if err != nil {
+			ws.sendError("聊天处理失败: " + err.Error())
+			return
+		}
 	}
 	ws.chatHistory = append(ws.chatHistory, schema.UserMessage(chatContent), schema.AssistantMessage(resp, nil))
 	ws.sendMsg(ServerMsg{Type: "chat_reply", Content: resp})
@@ -225,6 +242,12 @@ func (ws *WSSession) handleStartInterview(jdRaw, resumeRaw string) {
 	callbacks := &graph.InterviewCallbacks{
 		OnStageChange: func(stage string, msg string) {
 			ws.sendMsg(ServerMsg{Type: "stage_change", Stage: stage, Message: msg})
+		},
+		OnQuestionStart: func(questionNum int) {
+			ws.sendMsg(ServerMsg{Type: "question_start", QuestionNum: questionNum})
+		},
+		OnQuestionDelta: func(delta string) {
+			ws.sendMsg(ServerMsg{Type: "question_delta", Content: delta})
 		},
 		OnQuestion: func(questionNum int, content string) {
 			ws.sendMsg(ServerMsg{Type: "question", QuestionNum: questionNum, Content: content})
