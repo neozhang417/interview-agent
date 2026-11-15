@@ -57,7 +57,7 @@ func (p *ProjectHighlightSkill) handleStart(ctx context.Context, input string, e
 	if state == nil {
 		state = NewSkillState("project_highlight")
 	}
-	state.Data = make(map[string]interface{})
+	state.Data = make(map[string]any)
 
 	// 判断输入中是否已包含项目描述（超过 50 字认为有实质内容）
 	cleaned := input

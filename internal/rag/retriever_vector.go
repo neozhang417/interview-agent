@@ -36,8 +36,8 @@ type milvusRow struct {
 }
 
 // floatVectorConverter 将文档和向量转换为 Milvus 行数据（[]float32 格式）
-func floatVectorConverter(_ context.Context, docs []*schema.Document, vectors [][]float64) ([]interface{}, error) {
-	rows := make([]interface{}, 0, len(docs))
+func floatVectorConverter(_ context.Context, docs []*schema.Document, vectors [][]float64) ([]any, error) {
+	rows := make([]any, 0, len(docs))
 	for idx, doc := range docs {
 		metadata, err := sonic.Marshal(doc.MetaData)
 		if err != nil {

@@ -69,7 +69,7 @@ func (c *ConceptTutorSkill) handleStart(ctx context.Context, input string, exist
 	if state == nil {
 		state = NewSkillState("concept_tutor")
 	}
-	state.Data = make(map[string]interface{})
+	state.Data = make(map[string]any)
 
 	// RAG 检索相关参考资料（按用户隔离）
 	ragContext := c.fetchRAGContext(ctx, topic, state.UserID)
@@ -110,7 +110,7 @@ func (c *ConceptTutorSkill) handleStart(ctx context.Context, input string, exist
 // handleTeaching 教学阶段：根据用户反馈继续下一个要点或重讲
 func (c *ConceptTutorSkill) handleTeaching(ctx context.Context, input string, state *SkillState) (*SkillResponse, error) {
 	topic, _ := state.Data["topic"].(string)
-	keyPointsRaw, _ := state.Data["key_points"].([]interface{})
+	keyPointsRaw, _ := state.Data["key_points"].([]any)
 	current, _ := toInt(state.Data["current"])
 	retryCount, _ := toInt(state.Data["retry_count"])
 	ragContext, _ := state.Data["rag_context"].(string)
@@ -306,17 +306,17 @@ func isUnderstandResponse(input string) bool {
 	return ContainsAny(input, positiveWords)
 }
 
-// toInterfaceSlice 将 string 切片转为 interface{} 切片（存入 SkillState.Data）
-func toInterfaceSlice(ss []string) []interface{} {
-	result := make([]interface{}, len(ss))
+// toInterfaceSlice 将 string 切片转为 any 切片（存入 SkillState.Data）
+func toInterfaceSlice(ss []string) []any {
+	result := make([]any, len(ss))
 	for i, s := range ss {
 		result[i] = s
 	}
 	return result
 }
 
-// toStringSlice 将 interface{} 切片转回 string 切片
-func toStringSlice(raw []interface{}) []string {
+// toStringSlice 将 any 切片转回 string 切片
+func toStringSlice(raw []any) []string {
 	result := make([]string, 0, len(raw))
 	for _, v := range raw {
 		if s, ok := v.(string); ok {

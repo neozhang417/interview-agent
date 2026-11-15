@@ -60,7 +60,7 @@ func (t *TechCompareSkill) handleStart(ctx context.Context, input string, existi
 	if state == nil {
 		state = NewSkillState("tech_compare")
 	}
-	state.Data = make(map[string]interface{})
+	state.Data = make(map[string]any)
 
 	// RAG 检索相关参考资料（按用户隔离）
 	ragContext := t.fetchRAGContext(ctx, input, state.UserID)

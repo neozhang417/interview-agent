@@ -82,7 +82,7 @@ func (q *QuickQuizSkill) handleStart(ctx context.Context, input string, existing
 	if state == nil {
 		state = NewSkillState("quick_quiz")
 	}
-	state.Data = make(map[string]interface{})
+	state.Data = make(map[string]any)
 
 	// 从 RAG 检索题目（需要 userID 做用户隔离）
 	ragCount := 0
@@ -104,12 +104,12 @@ func (q *QuickQuizSkill) handleStart(ctx context.Context, input string, existing
 	state.Data["phase"] = "answering"
 	state.Data["topic"] = topic
 	state.Data["current"] = 0
-	state.Data["scores"] = []interface{}{}
+	state.Data["scores"] = []any{}
 
 	// 将题目存入 state
-	qList := make([]interface{}, len(questions))
+	qList := make([]any, len(questions))
 	for i, qn := range questions {
-		qList[i] = map[string]interface{}{
+		qList[i] = map[string]any{
 			"content":    qn.Content,
 			"reference":  qn.Reference,
 			"difficulty": qn.Difficulty,
@@ -143,15 +143,15 @@ func (q *QuickQuizSkill) handleStart(ctx context.Context, input string, existing
 // handleAnswer 答题阶段：评分当前回答，输出下一题或总结
 func (q *QuickQuizSkill) handleAnswer(ctx context.Context, input string, state *SkillState) (*SkillResponse, error) {
 	current, _ := toInt(state.Data["current"])
-	questions, _ := state.Data["questions"].([]interface{})
-	scores, _ := state.Data["scores"].([]interface{})
+	questions, _ := state.Data["questions"].([]any)
+	scores, _ := state.Data["scores"].([]any)
 
 	if current >= len(questions) {
 		return q.buildSummary(state)
 	}
 
 	// 获取当前题目
-	qMap, _ := questions[current].(map[string]interface{})
+	qMap, _ := questions[current].(map[string]any)
 	qContent, _ := qMap["content"].(string)
 	qReference, _ := qMap["reference"].(string)
 
@@ -202,7 +202,7 @@ func (q *QuickQuizSkill) handleAnswer(ctx context.Context, input string, state *
 	}
 
 	// 输出下一题（用分隔线区分评分和下一题）
-	nextQ, _ := questions[next].(map[string]interface{})
+	nextQ, _ := questions[next].(map[string]any)
 	nextContent, _ := nextQ["content"].(string)
 	nextDiff, _ := nextQ["difficulty"].(string)
 	sb.WriteString(fmt.Sprintf("\n---\n\n📝 **第 %d/%d 题**（%s）\n\n%s",
@@ -218,7 +218,7 @@ func (q *QuickQuizSkill) handleAnswer(ctx context.Context, input string, state *
 
 // buildSummary 构建最终总结
 func (q *QuickQuizSkill) buildSummary(state *SkillState) (*SkillResponse, error) {
-	scores, _ := state.Data["scores"].([]interface{})
+	scores, _ := state.Data["scores"].([]any)
 	content := q.buildSummaryContent(state, scores)
 	state.Data["phase"] = "done"
 	return &SkillResponse{
@@ -228,7 +228,7 @@ func (q *QuickQuizSkill) buildSummary(state *SkillState) (*SkillResponse, error)
 	}, nil
 }
 
-func (q *QuickQuizSkill) buildSummaryContent(state *SkillState, scores []interface{}) string {
+func (q *QuickQuizSkill) buildSummaryContent(state *SkillState, scores []any) string {
 	topic, _ := state.Data["topic"].(string)
 	total := len(scores)
 	if total == 0 {
@@ -252,11 +252,11 @@ func (q *QuickQuizSkill) buildSummaryContent(state *SkillState, scores []interfa
 
 	// 找薄弱题目
 	var weakTopics []string
-	questions, _ := state.Data["questions"].([]interface{})
+	questions, _ := state.Data["questions"].([]any)
 	for i, s := range scores {
 		v, _ := toFloat64(s)
 		if v < 60 && i < len(questions) {
-			qMap, _ := questions[i].(map[string]interface{})
+			qMap, _ := questions[i].(map[string]any)
 			content, _ := qMap["content"].(string)
 			if len(content) > 30 {
 				content = content[:30] + "..."
@@ -502,8 +502,8 @@ func extractJSON(text string) string {
 	return text[start : end+1]
 }
 
-// toInt 安全转换 interface{} 为 int
-func toInt(v interface{}) (int, bool) {
+// toInt 安全转换 any 为 int
+func toInt(v any) (int, bool) {
 	switch n := v.(type) {
 	case int:
 		return n, true
@@ -517,8 +517,8 @@ func toInt(v interface{}) (int, bool) {
 	}
 }
 
-// toFloat64 安全转换 interface{} 为 float64
-func toFloat64(v interface{}) (float64, bool) {
+// toFloat64 安全转换 any 为 float64
+func toFloat64(v any) (float64, bool) {
 	switch n := v.(type) {
 	case float64:
 		return n, true

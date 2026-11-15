@@ -28,11 +28,11 @@ type Skill interface {
 
 // SkillState Skill 的交互状态，跨轮次保持
 type SkillState struct {
-	SkillName string                 `json:"skill_name"` // 当前激活的 Skill 名称
-	UserID    string                 `json:"user_id"`    // 当前用户 ID（用于 RAG 按用户隔离检索）
-	Round     int                    `json:"round"`      // 当前交互轮次（从 1 开始）
-	Data      map[string]interface{} `json:"data"`       // Skill 自定义的状态数据
-	StartedAt time.Time              `json:"started_at"` // Skill 激活时间
+	SkillName string         `json:"skill_name"` // 当前激活的 Skill 名称
+	UserID    string         `json:"user_id"`    // 当前用户 ID（用于 RAG 按用户隔离检索）
+	Round     int            `json:"round"`      // 当前交互轮次（从 1 开始）
+	Data      map[string]any `json:"data"`       // Skill 自定义的状态数据
+	StartedAt time.Time      `json:"started_at"` // Skill 激活时间
 }
 
 // SkillResponse Skill 单轮交互的响应
@@ -48,7 +48,7 @@ func NewSkillState(skillName string) *SkillState {
 	return &SkillState{
 		SkillName: skillName,
 		Round:     1,
-		Data:      make(map[string]interface{}),
+		Data:      make(map[string]any),
 		StartedAt: time.Now(),
 	}
 }
