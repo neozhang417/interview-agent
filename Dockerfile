@@ -11,7 +11,7 @@ RUN go mod download
 
 # 编译
 COPY . .
-RUN CGO_ENABLED=0 GOOS=linux go build -o /app/interview-agent ./cmd/main.go
+RUN CGO_ENABLED=0 GOOS=linux go build -o /app/interview-agent .
 
 # ---- Runtime Stage ----
 FROM alpine:3.20
