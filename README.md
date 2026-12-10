@@ -16,14 +16,14 @@
              ▼                               ▼
 接入层
   ┌──────────────────────────────────────────────────────┐
-  │ internal/handler                                     │
+  │ server/handler                                     │
   │  /api/register  /api/login  /ws  /health             │
   │  JWT 鉴权 → WSSession → 消息分发                      │
   └──────────────────────────┬───────────────────────────┘
                              ▼
 编排层
   ┌──────────────────────────────────────────────────────┐
-  │ internal/graph/orchestrator.go                       │
+  │ server/graph/orchestrator.go                       │
   │  Eino compose.Graph DAG                              │
   │  JD 分析 → 简历匹配 → 出题规划 → 模拟面试             │
   │       → 低分巩固 → 评估报告 → 复习规划                │
@@ -54,7 +54,7 @@
 |---|---|
 | 多 Agent 协作 | 7 个专职 Agent：Chat / JD 分析 / 简历匹配 / 出题规划 / 面试官 / 评估 / 复习规划；面试流程由 Eino Graph DAG 编排 |
 | RAG 多路召回 | Milvus 向量检索 + BM25 关键词检索 → RRF 融合 → Rerank（默认 `gte-rerank-v2`，可切 LLM 或关闭） |
-| RAG 质量评估 | Faithfulness / Relevance / Completeness 三维指标；`cmd/eval.go` 提供离线评估命令 |
+| RAG 质量评估 | Faithfulness / Relevance / Completeness 三维指标；`eval.go` 提供离线评估命令 |
 | 动态难度调节 | 连续答对 ≥2 题升难度，连续答错 ≥2 题降难度；每个阶段从 medium 重新开始 |
 | Agent 记忆 | 短期：Redis 滑动窗口；长期：MySQL 用户画像、薄弱点、面试记录；`CombinedStore` 组合读写 |
 | MCP 集成 | Playwright MCP 抓取 JS 渲染的招聘页面；GitHub 搜索为复习计划推荐开源项目 |
@@ -117,14 +117,14 @@ sudo usermod -aG docker "$USER"
 
 ```bash
 go mod download
-go build -o bin/interview-agent ./cmd
+go build -o bin/interview-agent .
 ./bin/interview-agent web
 ```
 
 也可以直接运行：
 
 ```bash
-go run ./cmd web
+go run . web
 ```
 
 启动成功后：
@@ -140,7 +140,7 @@ go run ./cmd web
 curl http://localhost:9090/health
 ```
 
-> 注意：编译必须使用 `./cmd`（整个包），不要用 `./cmd/main.go`。`cmd/eval.go` 也在 `main` 包里，只编译 `main.go` 会报 `undefined: runEval`。
+> 注意：编译必须使用 `.`（整个包），不要用 `main.go` 单文件编译。`eval.go` 也在 `main` 包里，只编译 `main.go` 会报 `undefined: runEval`。
 
 ### 5. 启动前端
 
@@ -166,22 +166,26 @@ npm run dev
 ### CLI 模式
 
 ```bash
-go run ./cmd                 # 默认聊天模式
-go run ./cmd chat            # 聊天模式（显式）
-go run ./cmd interview       # 直接进入命令行面试
-go run ./cmd web             # Web 服务
-go run ./cmd load-data <file> # 加载单个题库文件到 Milvus
-go run ./cmd eval -h         # RAG 离线评估
+go run .                 # 默认聊天模式
+go run . chat            # 聊天模式（显式）
+go run . interview       # 直接进入命令行面试
+go run . web             # Web 服务
+go run . load-data <file> # 加载单个题库文件到 Milvus
+go run . eval -h         # RAG 离线评估
 ```
 
 ## 项目结构
 
 ```text
 interview-agent/
-├── cmd/
-│   ├── main.go                  # CLI 入口 + runWeb()
-│   └── eval.go                  # RAG 离线评估子命令
-├── internal/
+├── main.go                      # CLI 入口 + runWeb()
+├── eval.go                      # RAG 离线评估子命令
+├── common/                      # 公共逻辑（JSON/字符串/转换/HTTP 工具）
+├── entity/                      # 数据模型（面试、记忆、用户画像）
+├── dao/                         # MySQL 数据访问
+├── redis/                       # Redis + 读穿缓存（CombinedStore）
+├── cache/                       # 进程内缓存（预留 L1 + MemoryStore）
+├── server/
 │   ├── agent/                   # 7 个 Agent + 意图路由器
 │   │   ├── chat_agent.go
 │   │   ├── jd_analyzer.go
@@ -202,8 +206,7 @@ interview-agent/
 │   │   └── ws_handler.go
 │   ├── loader/                  # PDF/DOCX/MD 解析、网页抓取、题库解析
 │   ├── mcp/                     # Playwright 网页抓取、GitHub 搜索
-│   ├── memory/                  # 短期/长期/组合存储
-│   ├── model/                   # 数据模型
+│   ├── memory/                  # 短期/长期记忆 + Store 接口
 │   ├── rag/                     # Embedding、Milvus、BM25、RRF、Rerank、评估
 │   └── skill/                   # 4 个 Skill + 注册中心
 ├── data/
@@ -222,7 +225,7 @@ interview-agent/
 
 ### 第 1 站：启动装配
 
-`cmd/main.go:742` `runWeb()`
+`main.go` `runWeb()`
 
 这里把全部依赖手工组装起来（没有 DI 容器）：
 
@@ -245,7 +248,7 @@ config.Load
 
 ### 第 2 站：HTTP / WebSocket 接入
 
-`internal/handler/server.go:57` `Start()`
+`server/handler/server.go:57` `Start()`
 
 路由很少：
 
@@ -258,7 +261,7 @@ config.Load
 
 ### 第 3 站：会话分发
 
-`internal/handler/ws_handler.go:69` `Run()`
+`server/handler/ws_handler.go:69` `Run()`
 
 按消息类型分发：
 
@@ -274,7 +277,7 @@ config.Load
 
 ### 第 4 站：Graph 编排
 
-`internal/graph/orchestrator.go:143` `RunInterview()`
+`server/graph/orchestrator.go:143` `RunInterview()`
 
 这里能一次看清整个面试主流程：
 
@@ -309,8 +312,8 @@ Graph 的节点和边在 `:147-180`。注意 `interview` 之后是 `AddBranch`�
 
 - `handleChat`（`ws_handler.go:102`）：普通聊天、意图路由、Skill 匹配。
 - `handleUploadQuestions`（`ws_handler.go:280`）：文件 hash 去重、LLM 解析、Milvus/BM25 写入。
-- `internal/auth/*`：注册、登录、JWT 校验。
-- `internal/memory/*`：短期/长期记忆的读写接口与实现。
+- `server/auth/*`：注册、登录、JWT 校验。
+- `server/memory/*`：短期/长期记忆的读写接口与实现。
 
 ### 第一章（系统架构）怎么对照
 
@@ -318,10 +321,10 @@ Graph 的节点和边在 `:147-180`。注意 `interview` 之后是 `AddBranch`�
 
 | 设计分层 | 代码位置 |
 |---|---|
-| 用户交互层 | `cmd/main.go`、`internal/handler/` |
-| Agent 编排层 | `internal/graph/orchestrator.go` |
-| 基础能力层 | `internal/agent/`、`rag/`、`memory/`、`mcp/`、`skill/` |
-| 基础设施层 | `docker-compose.yml`、`internal/config/` |
+| 用户交互层 | `main.go`、`server/handler/` |
+| Agent 编排层 | `server/graph/orchestrator.go` |
+| 基础能力层 | `server/agent/`、`server/rag/`、`server/memory/`、`server/mcp/`、`server/skill/` |
+| 基础设施层 | `docker-compose.yml`、`server/config/` |
 
 把这一章和上面 6 站对上，第一章就读完了；剩下的章节再按下面的对照表深入。
 
@@ -329,14 +332,14 @@ Graph 的节点和边在 `:147-180`。注意 `interview` 之后是 `AddBranch`�
 
 | # | 设计章节 | 主要代码 | 阅读重点 |
 |---|---|---|---|
-| 1 | 系统架构设计 | `cmd/main.go`、`handler/server.go`、`graph/orchestrator.go` | 分层、依赖装配、请求入口 |
-| 2 | 多 Agent 协作设计 | `internal/agent/*`、`orchestrator.go:147-180` | Agent 职责边界、Graph 节点/边、上下文传递 |
+| 1 | 系统架构设计 | `main.go`、`handler/server.go`、`graph/orchestrator.go` | 分层、依赖装配、请求入口 |
+| 2 | 多 Agent 协作设计 | `server/agent/*`、`orchestrator.go:147-180` | Agent 职责边界、Graph 节点/边、上下文传递 |
 | 3 | RAG 多路召回方案 | `rag/retriever_vector.go`、`retriever_bm25.go`、`fusion.go`、`rerank.go` | 两路召回、RRF 公式、Rerank 策略 |
-| 4 | RAG 检索评估体系 | `rag/evaluation*.go`、`cmd/eval.go`、`data/eval/` | 三维指标、数据集/manifest、离线评估流程 |
-| 5 | Agent 记忆系统 | `internal/memory/*` | 短期窗口、长期画像、Redis/MySQL 组合 |
-| 6 | 动态难度调节与 MCP | `agent/question_planner.go:170`、`graph/stage_scheduler.go`、`internal/mcp/*` | 连对/连错升降档、阶段重置、MCP 工具调用 |
-| 7 | Skill 技能系统 | `internal/skill/*`、`ws_handler.go:102` | 意图匹配、技能会话状态、超时/退出 |
-| 8 | 用户认证系统 | `internal/auth/*`、`handler/server.go:73` | bcrypt、JWT 签发/校验、WS token |
+| 4 | RAG 检索评估体系 | `rag/evaluation*.go`、`eval.go`、`data/eval/` | 三维指标、数据集/manifest、离线评估流程 |
+| 5 | Agent 记忆系统 | `server/memory/*` | 短期窗口、长期画像、Redis/MySQL 组合 |
+| 6 | 动态难度调节与 MCP | `agent/question_planner.go:170`、`graph/stage_scheduler.go`、`server/mcp/*` | 连对/连错升降档、阶段重置、MCP 工具调用 |
+| 7 | Skill 技能系统 | `server/skill/*`、`ws_handler.go:102` | 意图匹配、技能会话状态、超时/退出 |
+| 8 | 用户认证系统 | `server/auth/*`、`handler/server.go:73` | bcrypt、JWT 签发/校验、WS token |
 | 9 | 题库上传去重与隔离 | `ws_handler.go:280`、`rag/retriever_vector.go:231/241` | SHA-256 去重、覆盖更新、`user_id` 过滤 |
 
 推荐顺序：**1 → 2 → 3 → 5 → 6 → 4 → 9 → 7 → 8**。
@@ -426,7 +429,7 @@ data/questions/
 推荐通过前端“上传题库”写入，系统会自动解析、去重、按用户隔离。命令行加载单个文件：
 
 ```bash
-go run ./cmd load-data data/questions/go_interview/go_interview.md
+go run . load-data data/questions/go_interview/go_interview.md
 ```
 
 > 当前 `load-data` 不带文件参数时只扫描 `data/questions/*.json`，而仓库里的题库是嵌套的 Markdown 文件；因此请显式传入文件路径，或使用前端上传。
@@ -434,8 +437,8 @@ go run ./cmd load-data data/questions/go_interview/go_interview.md
 ## 常用命令
 
 ```bash
-make run            # CLI 聊天模式（go run ./cmd）
-make web            # 启动 Web 后端（go run ./cmd web）
+make run            # CLI 聊天模式（go run .）
+make web            # 启动 Web 后端（go run . web）
 make build          # 编译到 bin/interview-agent
 make test           # 运行全部测试
 make infra-up       # 启动 Milvus + etcd + MinIO + Redis + MySQL
@@ -528,12 +531,12 @@ cp .env.example .env
 
 **Q: 编译报 `undefined: runEval`？**
 
-不要只编译 `cmd/main.go`，要用整个包：
+不要只编译 `main.go`，要用整个包：
 
 ```bash
-go build -o bin/interview-agent ./cmd
+go build -o bin/interview-agent .
 # 或
-go run ./cmd web
+go run . web
 ```
 
 **Q: 大模型返回 JSON 解析失败？**
@@ -546,11 +549,11 @@ LLM_MODEL=qwen-max
 
 **Q: 端口被占用（3306 / 6379 / 19530 / 9090）？**
 
-修改 `docker-compose.yml` 的端口映射，并同步修改 `.env` 中对应地址；后端端口在 `cmd/main.go` 的 `runWeb()` 里，默认 `:9090`。
+修改 `docker-compose.yml` 的端口映射，并同步修改 `.env` 中对应地址；后端端口在 `main.go` 的 `runWeb()` 里，默认 `:9090`。
 
 **Q: 面试历史在哪里看？**
 
-每次面试的评估报告和复习计划会写入 MySQL 的 `interview_records`，用户画像/薄弱点写入长期记忆表。当前 Web 端只提供面试过程中的报告推送，没有独立的历史列表接口；需要历史数据时可直接查询 MySQL，或后续在 `internal/handler` 增加查询路由。
+每次面试的评估报告和复习计划会写入 MySQL 的 `interview_records`，用户画像/薄弱点写入长期记忆表。当前 Web 端只提供面试过程中的报告推送，没有独立的历史列表接口；需要历史数据时可直接查询 MySQL，或后续在 `server/handler` 增加查询路由。
 
 ## 技术栈
 

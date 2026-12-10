@@ -2,16 +2,16 @@
 
 # 运行项目（默认 CLI 聊天模式）
 run:
-	go run ./cmd
+	go run .
 
 # 启动 Web 后端（HTTP + WebSocket，:9090）
 web:
-	go run ./cmd web
+	go run . web
 
 # 编译到 bin/interview-agent
 build:
 	mkdir -p bin
-	go build -o bin/interview-agent ./cmd
+	go build -o bin/interview-agent .
 
 # 运行测试
 test:

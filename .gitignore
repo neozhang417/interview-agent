@@ -13,7 +13,8 @@ bin/
 *.dylib
 *.test
 *.out
-interview-agent
+# main.go 在根目录，go build . 会在根目录生成二进制
+/interview-agent
 
 # ===== 本地部署配置（不随仓库分发）=====
 docker-compose.yml

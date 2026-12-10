@@ -1,6 +1,6 @@
 # RAG 离线评估数据集
 
-> 配合 `cmd/eval.go`、`internal/rag/evaluation_metrics.go`、`internal/rag/evaluation_types.go`、`internal/rag/eval_report.go` 使用。
+> 配合 `eval.go`、`server/rag/evaluation_metrics.go`、`server/rag/evaluation_types.go`、`server/rag/eval_report.go` 使用。
 > 项目整体架构和代码阅读路线见根目录 `README.md`。
 
 这套数据用于回答一个问题：**RAG 检索到底准不准**。它不影响线上用户，所有评测数据都写入独立的 `eval_user` 命名空间。
@@ -46,7 +46,7 @@ manifest.json ──→ eval --gen-dataset ──→ dataset_v1.json
 
 ## 3. 样本结构
 
-每条样本对应 `internal/rag/evaluation_types.go` 中的 `EvalSample`：
+每条样本对应 `server/rag/evaluation_types.go` 中的 `EvalSample`：
 
 ```json
 {
@@ -82,7 +82,7 @@ RAG 流程是两阶段规划：
           评估的就是这一步
 ```
 
-Phase 1 的结构定义在 `internal/model/types.go` 的 `QuestionDirection.SearchQuery`，由 `internal/agent/question_planner.go` 生成，最终在 `internal/graph/orchestrator.go` 阶段 3 被用于检索。
+Phase 1 的结构定义在 `entity/types.go` 的 `QuestionDirection.SearchQuery`，由 `server/agent/question_planner.go` 生成，最终在 `server/graph/orchestrator.go` 阶段 3 被用于检索。
 
 **Query 必须模拟 Phase 1 的输出**，而不是用户的原始提问。Phase 1 输出特点：
 
@@ -102,7 +102,7 @@ Phase 1 的结构定义在 `internal/model/types.go` 的 `QuestionDirection.Sear
 - ✅ `"MySQL 事务 ACID 原理 MVCC 实现"`
 - ✅ `"分布式系统 CAP 定理 BASE 一致性"`
 
-如果你想看 Phase 1 实际产出什么风格，运行一次 `go run ./cmd interview`，观察 `[Plan] Phase 1` 相关日志。
+如果你想看 Phase 1 实际产出什么风格，运行一次 `go run . interview`，观察 `[Plan] Phase 1` 相关日志。
 
 > 当前 `dataset_v1.json` 是 `--gen-dataset` 自动生成的，query 基本就是题目原文（例如 `"1.1 什么是分布式系统"`）。这种 query 和库内内容高度重合，指标会明显偏乐观，MRR 经常是 1.0。它适合做**流程自检/回归**，不适合作为真实用户检索效果的最终结论。要做有说服力的评测，请按本节规范人工改写 query。
 
@@ -177,7 +177,7 @@ go version   # 需要 Go 1.26+
 ### Step 1：准备评估环境
 
 ```bash
-go run ./cmd eval --prepare
+go run . eval --prepare
 ```
 
 它会：
@@ -219,13 +219,13 @@ Manifest:   data/eval/manifest.json
 ### Step 2：自动生成评估数据集
 
 ```bash
-go run ./cmd eval --gen-dataset
+go run . eval --gen-dataset
 ```
 
 默认生成 50 条样本，覆盖 5 个 topic。可以调整数量：
 
 ```bash
-go run ./cmd eval --gen-dataset -sample-count 100
+go run . eval --gen-dataset -sample-count 100
 ```
 
 **预计耗时**：几秒钟，纯本地计算，不调用 LLM。
@@ -237,7 +237,7 @@ go run ./cmd eval --gen-dataset -sample-count 100
 ### Step 3：执行评估，生成报告
 
 ```bash
-go run ./cmd eval \
+go run . eval \
     -dataset data/eval/dataset_v1.json \
     -out data/eval/reports \
     -note "baseline"
@@ -248,7 +248,7 @@ go run ./cmd eval \
 Rerank 策略来自 `.env` 的 `RERANKER_TYPE`，默认 `cross-encoder`。临时关闭 Rerank 做对比：
 
 ```bash
-go run ./cmd eval -skip-rerank -note "no-rerank"
+go run . eval -skip-rerank -note "no-rerank"
 ```
 
 **成功标志**：
@@ -280,9 +280,9 @@ cat data/eval/reports/eval_report_*.md
 docker compose up -d --wait
 
 # 2. 准备 → 生成数据集 → 评估
-go run ./cmd eval --prepare
-go run ./cmd eval --gen-dataset
-go run ./cmd eval -note "baseline"
+go run . eval --prepare
+go run . eval --gen-dataset
+go run . eval -note "baseline"
 
 # 3. 查看报告
 cat data/eval/reports/eval_report_*.md
@@ -294,10 +294,10 @@ cat data/eval/reports/eval_report_*.md
 
 ```bash
 # A: 基线（按 .env 的 Reranker 配置）
-go run ./cmd eval -note "with-rerank"
+go run . eval -note "with-rerank"
 
 # B: 关闭 Rerank
-go run ./cmd eval -skip-rerank -note "no-rerank"
+go run . eval -skip-rerank -note "no-rerank"
 ```
 
 对比时重点看：
@@ -306,13 +306,13 @@ go run ./cmd eval -skip-rerank -note "no-rerank"
 - `Overall`：Recall@10 / Recall@20 / MRR 的整体变化；
 - `WorstSamples`：哪些 query 在改动后排名变好/变差。
 
-如果要调 TopK 做实验，改 `cmd/eval.go` 里 `ragCfg` 的 `VectorTopK`、`BM25TopK`、`RerankTopN`（当前评估统一用 20）。注意线上检索的 TopK 是 10，评估用 20 是为了避免 Rerank 截断压低 Recall@20，两者不要混为一谈。
+如果要调 TopK 做实验，改 `eval.go` 里 `ragCfg` 的 `VectorTopK`、`BM25TopK`、`RerankTopN`（当前评估统一用 20）。注意线上检索的 TopK 是 10，评估用 20 是为了避免 Rerank 截断压低 Recall@20，两者不要混为一谈。
 
 ## 9. 常见问题
 
 **Q: `manifest 为空，请先运行 eval --prepare`？**
 
-先执行 `go run ./cmd eval --prepare`，确认 `data/eval/manifest.json` 已生成且非空。
+先执行 `go run . eval --prepare`，确认 `data/eval/manifest.json` 已生成且非空。
 
 **Q: Recall 全是 0？**
 
