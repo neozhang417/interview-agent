@@ -1,0 +1,40 @@
+// Package eval 管理离线评估命令、数据集、检索指标和报告。
+package eval
+
+import (
+	"context"
+	"errors"
+	"flag"
+)
+
+// evalUserID 评估专用 userID，和业务用户隔离
+const evalUserID = "eval_user"
+
+// Run 先解析参数，生成数据集和查看帮助时无需连接模型或数据库。
+func Run(ctx context.Context, args []string) error {
+	fs := flag.NewFlagSet("eval", flag.ContinueOnError)
+	prepare := fs.Bool("prepare", false, "准备评估环境：解析 MD 题库写入 Milvus/BM25，导出 manifest.json")
+	genDataset := fs.Bool("gen-dataset", false, "基于 manifest 自动生成评估数据集（需先运行 --prepare）")
+	datasetPath := fs.String("dataset", "data/eval/dataset_v1.json", "评估数据集路径")
+	outDir := fs.String("out", "data/eval/reports", "报告输出目录")
+	note := fs.String("note", "", "实验备注，写入报告 Config.Note，便于 A/B 对比")
+	skipRerank := fs.Bool("skip-rerank", false, "跳过 LLM Rerank 阶段（用于 A/B 对比）")
+	questionsDir := fs.String("questions", "data/questions", "题库 MD 文件目录（仅 --prepare 模式使用）")
+	manifestPath := fs.String("manifest", "data/eval/manifest.json", "manifest 输出/读取路径")
+	sampleCount := fs.Int("sample-count", 50, "自动生成数据集的样本数量（仅 --gen-dataset 使用）")
+	if err := fs.Parse(args); err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			return nil
+		}
+		return err
+	}
+
+	switch {
+	case *prepare:
+		return prepareIndex(ctx, *questionsDir, *manifestPath)
+	case *genDataset:
+		return generateDataset(*manifestPath, *datasetPath, *sampleCount)
+	default:
+		return execute(ctx, *datasetPath, *outDir, *note, *skipRerank, *manifestPath)
+	}
+}

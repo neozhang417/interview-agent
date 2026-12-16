@@ -24,7 +24,7 @@ COPY --from=builder /app/interview-agent .
 COPY --from=builder /app/data ./data
 
 # Web 服务默认端口
-EXPOSE 8080
+EXPOSE 9090
 
 ENTRYPOINT ["./interview-agent"]
 CMD ["web"]

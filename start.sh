@@ -16,34 +16,31 @@ else
   sg docker -c "cd '$PWD' && docker compose up -d --wait"
 fi
 
-# 2. Docker 重启后旧后端可能仍占着端口但数据库连接已失效，
-#    因此每次启动都先停掉旧后端，确保重新建立 MySQL/Milvus/Redis 连接
-if [ -f /tmp/interview-backend.pid ]; then
-  old_pid="$(cat /tmp/interview-backend.pid)"
-  kill -- -"$old_pid" 2>/dev/null || kill "$old_pid" 2>/dev/null || true
-  rm -f /tmp/interview-backend.pid
-fi
-pkill -f '/home/lazy/interview_agent/bin/interview-agent web' 2>/dev/null || true
-for _ in $(seq 1 40); do
-  curl -sf http://localhost:9090/health >/dev/null 2>&1 || break
-  sleep 0.25
-done
+# 2. 先构建，编译失败时保留正在运行的旧服务。Go 构建缓存也会跟踪嵌入的提示词。
+mkdir -p bin
+go build -o bin/interview-agent .
 
-# 3. 需要时重新编译
-need_build=0
-if [ ! -x bin/interview-agent ]; then
-  need_build=1
-elif [ -n "$(find main.go eval.go common entity dao redis cache server \
-  \( -name '*.go' -o -path 'server/agent/prompts/*.md' \) \
-  -newer bin/interview-agent -print -quit 2>/dev/null)" ]; then
-  need_build=1
-fi
-if [ "$need_build" = "1" ]; then
-  echo "编译后端..."
-  go build -o bin/interview-agent .
+# 3. 只停止当前项目之前启动的后端。重新构建后旧进程可能仍指向旧版可执行文件。
+pid_file=/tmp/interview-backend.pid
+if [ -f "$pid_file" ]; then
+  old_pid="$(cat "$pid_file")"
+  if [[ "$old_pid" =~ ^[1-9][0-9]*$ ]]; then
+    old_exe="$(readlink "/proc/$old_pid/exe" || true)"
+    if [[ "$old_exe" == "$PWD/bin/interview-agent" || "$old_exe" == "$PWD/bin/interview-agent (deleted)" ]]; then
+      kill -TERM "$old_pid" 2>/dev/null || true
+      for _ in $(seq 1 80); do
+        kill -0 "$old_pid" 2>/dev/null || break
+        sleep 0.25
+      done
+      if kill -0 "$old_pid" 2>/dev/null; then
+        echo "旧后端尚未退出，请检查 /tmp/interview-backend.log" >&2
+        exit 1
+      fi
+    fi
+  fi
 fi
 
-# 4. 后台启动后端
+# 4. 监听端口由应用读取 WEB_PORT，实际地址写入启动日志。
 setsid nohup ./bin/interview-agent web > /tmp/interview-backend.log 2>&1 < /dev/null &
-echo $! > /tmp/interview-backend.pid
-echo "后端启动中: http://localhost:9090 (日志: /tmp/interview-backend.log)"
+echo $! > "$pid_file"
+echo "后端启动中，监听地址见 /tmp/interview-backend.log"

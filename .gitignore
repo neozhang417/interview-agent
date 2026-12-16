@@ -45,3 +45,6 @@ spec/
 
 # ===== 本地 Claude 约定文件（不提交）=====
 CLAUDE.md
+
+# bug集合
+bug

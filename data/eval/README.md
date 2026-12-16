@@ -1,6 +1,6 @@
 # RAG 离线评估数据集
 
-> 配合 `eval.go`、`server/rag/evaluation_metrics.go`、`server/rag/evaluation_types.go`、`server/rag/eval_report.go` 使用。
+> 配合 `internal/eval/command.go`、`internal/eval/metrics.go`、`internal/eval/types.go`、`internal/eval/report.go` 使用。
 > 项目整体架构和代码阅读路线见根目录 `README.md`。
 
 这套数据用于回答一个问题：**RAG 检索到底准不准**。它不影响线上用户，所有评测数据都写入独立的 `eval_user` 命名空间。
@@ -46,7 +46,7 @@ manifest.json ──→ eval --gen-dataset ──→ dataset_v1.json
 
 ## 3. 样本结构
 
-每条样本对应 `server/rag/evaluation_types.go` 中的 `EvalSample`：
+每条样本对应 `internal/eval/types.go` 中的 `EvalSample`：
 
 ```json
 {
@@ -82,7 +82,7 @@ RAG 流程是两阶段规划：
           评估的就是这一步
 ```
 
-Phase 1 的结构定义在 `entity/types.go` 的 `QuestionDirection.SearchQuery`，由 `server/agent/question_planner.go` 生成，最终在 `server/graph/orchestrator.go` 阶段 3 被用于检索。
+Phase 1 的结构定义在 `internal/entity/types.go` 的 `QuestionDirection.SearchQuery`，由 `internal/agent/question_planner.go` 生成，最终在 `internal/graph/question_plan.go` 阶段 3 被用于检索。
 
 **Query 必须模拟 Phase 1 的输出**，而不是用户的原始提问。Phase 1 输出特点：
 
@@ -306,7 +306,7 @@ go run . eval -skip-rerank -note "no-rerank"
 - `Overall`：Recall@10 / Recall@20 / MRR 的整体变化；
 - `WorstSamples`：哪些 query 在改动后排名变好/变差。
 
-如果要调 TopK 做实验，改 `eval.go` 里 `ragCfg` 的 `VectorTopK`、`BM25TopK`、`RerankTopN`（当前评估统一用 20）。注意线上检索的 TopK 是 10，评估用 20 是为了避免 Rerank 截断压低 Recall@20，两者不要混为一谈。
+如果要调 TopK 做实验，改 `internal/eval/execute.go` 里的 `evalTopK`，它同时用于向量检索、BM25、重排和报告配置（当前为 20）。注意线上检索的 TopK 是 10，评估用 20 是为了避免 Rerank 截断压低 Recall@20，两者不要混为一谈。
 
 ## 9. 常见问题
 
