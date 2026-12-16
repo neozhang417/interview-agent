@@ -33,7 +33,9 @@ done
 need_build=0
 if [ ! -x bin/interview-agent ]; then
   need_build=1
-elif [ -n "$(find main.go eval.go common entity dao redis cache server -name '*.go' -newer bin/interview-agent -print -quit 2>/dev/null)" ]; then
+elif [ -n "$(find main.go eval.go common entity dao redis cache server \
+  \( -name '*.go' -o -path 'server/agent/prompts/*.md' \) \
+  -newer bin/interview-agent -print -quit 2>/dev/null)" ]; then
   need_build=1
 fi
 if [ "$need_build" = "1" ]; then

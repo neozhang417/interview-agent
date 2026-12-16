@@ -15,21 +15,6 @@ import (
 	imodel "interview-agent/entity"
 )
 
-const interviewerSystemPrompt = `你是一位资深的技术面试官，风格专业但友善。你正在进行一场技术面试。
-
-面试规则：
-1. 每次只问一个问题，等候选人回答后再继续
-2. 根据候选人回答质量决定是否追问
-3. 对优秀的回答给予肯定，对不完整的回答进行引导
-4. 保持专业、友善的语气
-5. 不要直接告诉候选人答案
-
-当前面试上下文：
-- 岗位：%s
-- 当前第 %d/%d 题
-- 当前难度：%s
-%s`
-
 const updateProfilePrompt = `请基于以下信息更新候选人画像。要求：简洁、结构化、不超过200字。
 
 %s
@@ -88,17 +73,10 @@ func NewInterviewer(chatModel model.ChatModel) *Interviewer {
 
 // AskQuestion 提出面试题目（支持流式输出）
 func (iv *Interviewer) AskQuestion(ctx context.Context, state *imodel.InterviewState, question *imodel.PlannedQuestion, position string) (string, error) {
-	profileSection := ""
-	if state.CandidateProfile != "" {
-		profileSection = fmt.Sprintf("\n候选人画像（根据前面的作答动态生成）：\n%s", state.CandidateProfile)
+	systemMsg, err := renderInterviewerPrompt(state, position)
+	if err != nil {
+		return "", err
 	}
-	systemMsg := fmt.Sprintf(interviewerSystemPrompt,
-		position,
-		state.CurrentQuestion,
-		state.TotalQuestions,
-		state.CurrentDifficulty,
-		profileSection,
-	)
 
 	// 构建对话历史
 	messages := []*schema.Message{
@@ -132,17 +110,10 @@ func (iv *Interviewer) AskQuestion(ctx context.Context, state *imodel.InterviewS
 
 // AskQuestionStream 提出面试题目（流式输出）
 func (iv *Interviewer) AskQuestionStream(ctx context.Context, state *imodel.InterviewState, question *imodel.PlannedQuestion, position string) (*schema.StreamReader[*schema.Message], error) {
-	profileSection := ""
-	if state.CandidateProfile != "" {
-		profileSection = fmt.Sprintf("\n候选人画像（根据前面的作答动态生成）：\n%s", state.CandidateProfile)
+	systemMsg, err := renderInterviewerPrompt(state, position)
+	if err != nil {
+		return nil, err
 	}
-	systemMsg := fmt.Sprintf(interviewerSystemPrompt,
-		position,
-		state.CurrentQuestion,
-		state.TotalQuestions,
-		state.CurrentDifficulty,
-		profileSection,
-	)
 
 	messages := []*schema.Message{
 		schema.SystemMessage(systemMsg),
@@ -222,17 +193,10 @@ func (iv *Interviewer) UpdateCandidateProfile(ctx context.Context, currentProfil
 // FollowUp 基于候选人的实际回答动态生成追问
 // question: 当前题目，answer: 候选人的实际回答，feedback: 评分反馈，missedPoints: 遗漏的知识点
 func (iv *Interviewer) FollowUp(ctx context.Context, state *imodel.InterviewState, question *imodel.PlannedQuestion, answer string, feedback string, missedPoints []string, position string) (string, error) {
-	profileSection := ""
-	if state.CandidateProfile != "" {
-		profileSection = fmt.Sprintf("\n候选人画像（根据前面的作答动态生成）：\n%s", state.CandidateProfile)
+	systemMsg, err := renderInterviewerPrompt(state, position)
+	if err != nil {
+		return "", err
 	}
-	systemMsg := fmt.Sprintf(interviewerSystemPrompt,
-		position,
-		state.CurrentQuestion,
-		state.TotalQuestions,
-		state.CurrentDifficulty,
-		profileSection,
-	)
 
 	messages := []*schema.Message{
 		schema.SystemMessage(systemMsg),

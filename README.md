@@ -187,6 +187,8 @@ interview-agent/
 ├── cache/                       # 进程内缓存（预留 L1 + MemoryStore）
 ├── server/
 │   ├── agent/                   # 7 个 Agent + 意图路由器
+│   │   ├── prompts/             # 每份系统提示词一个 Markdown 文件
+│   │   ├── prompts.go           # 嵌入提示词并渲染面试上下文
 │   │   ├── chat_agent.go
 │   │   ├── jd_analyzer.go
 │   │   ├── resume_matcher.go
@@ -218,6 +220,14 @@ interview-agent/
 ├── start.sh                     # 本地一键启动（基础设施 + 后端）
 └── README.md
 ```
+
+## 修改 Agent 系统提示词
+
+在 [server/agent/prompts/](server/agent/prompts/) 编辑对应的 `.md` 文件。文件正文会直接发给模型，请保留结构化输出的 JSON 字段名。出题规划分为两个阶段，`direction_planner.md` 规划考点，`question_assembler.md` 生成题目。
+
+只有 [interviewer.md](server/agent/prompts/interviewer.md) 使用 Go 模板。提问、流式提问和追问共用这份模板。编辑时保留岗位、题号、总题数和难度变量，以及控制候选人画像显示的 `{{if .CandidateProfile}}…{{end}}`。
+
+修改后运行 `go test ./server/agent` 检查提示词。提示词由 `go:embed` 编入程序，重新运行 `./start.sh` 会检测文件改动并重新编译。使用 Docker 时需重新构建镜像并启动新容器。
 
 ## 运行时调用链（推荐阅读顺序）
 
