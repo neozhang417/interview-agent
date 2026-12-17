@@ -1,11 +1,12 @@
 package eval
 
 import (
-	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/bytedance/sonic"
 
 	"interview-agent/internal/entity"
 	"interview-agent/internal/rag"
@@ -20,7 +21,7 @@ func TestOfflineDatasetAndManifest(t *testing.T) {
 	if entries[0].ID != "eval_go_003" || entries[1].ID != questions[1].ID || entries[1].ContentPreview != strings.Repeat("字", 80)+"..." {
 		t.Fatalf("unexpected manifest: %+v", entries)
 	}
-	raw, err := json.Marshal(entries)
+	raw, err := sonic.ConfigStd.Marshal(entries)
 	if err != nil {
 		t.Fatal(err)
 	}

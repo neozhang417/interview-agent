@@ -1,12 +1,13 @@
 package eval
 
 import (
-	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
 	"sort"
 	"strings"
+
+	"github.com/bytedance/sonic"
 )
 
 func generateDataset(manifestPath, datasetPath string, targetCount int) error {
@@ -73,7 +74,7 @@ func generateDataset(manifestPath, datasetPath string, targetCount int) error {
 	}
 
 	// 写出
-	out, err := json.MarshalIndent(samples, "", "  ")
+	out, err := sonic.ConfigStd.MarshalIndent(samples, "", "  ")
 	if err != nil {
 		return fmt.Errorf("[GenDataset] 序列化失败: %w", err)
 	}

@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/bytedance/sonic"
 	"github.com/cloudwego/eino/components/model"
 	"github.com/cloudwego/eino/schema"
 )
@@ -203,7 +204,7 @@ func (r *CrossEncoderReranker) Rerank(ctx context.Context, query string, docs []
 			"top_n":            len(docs), // 取全量排序，后面再截断，保证不缩小召回集合
 		},
 	}
-	bodyBytes, err := json.Marshal(reqBody)
+	bodyBytes, err := sonic.ConfigStd.Marshal(reqBody)
 	if err != nil {
 		return r.truncate(docs), nil
 	}

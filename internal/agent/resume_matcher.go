@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"interview-agent/common"
 
+	"github.com/bytedance/sonic"
 	"github.com/cloudwego/eino/components/model"
 	"github.com/cloudwego/eino/schema"
 
@@ -49,7 +50,7 @@ func (m *ResumeMatcher) Match(ctx context.Context, jdAnalysis *imodel.JDAnalysis
 
 // formatJDForMatching 将 JD 分析结果格式化为便于匹配的文本
 func formatJDForMatching(jd *imodel.JDAnalysis) string {
-	data, _ := json.MarshalIndent(jd, "", "  ")
+	data, _ := sonic.ConfigStd.MarshalIndent(jd, "", "  ")
 	return string(data)
 }
 
@@ -58,6 +59,6 @@ func formatResumeForMatching(resume *imodel.Resume) string {
 	if resume.RawText != "" {
 		return resume.RawText
 	}
-	data, _ := json.MarshalIndent(resume, "", "  ")
+	data, _ := sonic.ConfigStd.MarshalIndent(resume, "", "  ")
 	return string(data)
 }

@@ -1,15 +1,16 @@
 package eval
 
 import (
-	"encoding/json"
 	"fmt"
 	"os"
 	"sort"
 	"strings"
+
+	"github.com/bytedance/sonic"
 )
 
 func SaveReportJSON(report *EvalReport, filePath string) error {
-	data, err := json.MarshalIndent(report, "", "  ")
+	data, err := sonic.ConfigStd.MarshalIndent(report, "", "  ")
 	if err != nil {
 		return fmt.Errorf("marshal report: %w", err)
 	}

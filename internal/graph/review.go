@@ -2,11 +2,11 @@ package graph
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"strings"
 	"time"
 
+	"github.com/bytedance/sonic"
 	"github.com/cloudwego/eino/schema"
 
 	"interview-agent/internal/agent"
@@ -139,14 +139,14 @@ func (o *Orchestrator) nodeReviewPlan(ctx context.Context, ic *interviewCtx) err
 	})
 
 	if o.mysqlStore != nil {
-		reportJSON, _ := json.Marshal(ic.report)
-		planJSON, _ := json.Marshal(reviewPlan)
+		reportJSON, _ := sonic.ConfigStd.MarshalToString(ic.report)
+		planJSON, _ := sonic.ConfigStd.MarshalToString(reviewPlan)
 		_ = o.mysqlStore.SaveInterviewRecord(ctx, ic.userID, imodel.InterviewRecord{
 			SessionID:    ic.session.ID,
 			Position:     ic.jdAnalysis.Position,
 			OverallScore: ic.report.OverallScore,
 			Date:         time.Now(),
-		}, string(reportJSON), string(planJSON))
+		}, reportJSON, planJSON)
 	}
 
 	ic.cb.OnStageChange("completed", "面试流程全部完成！")

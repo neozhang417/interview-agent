@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/bytedance/sonic"
 	"github.com/cloudwego/eino/components/model"
 	"github.com/cloudwego/eino/components/tool"
 	"github.com/cloudwego/eino/components/tool/utils"
@@ -39,7 +40,7 @@ func (p *ReviewPlanner) SetGitHubSearcher(searcher *mcp.GitHubSearcher) {
 
 // Plan 根据评估报告生成复习计划
 func (p *ReviewPlanner) Plan(ctx context.Context, report *imodel.EvaluationReport) (*imodel.ReviewPlan, error) {
-	reportJSON, _ := json.MarshalIndent(report, "", "  ")
+	reportJSON, _ := sonic.ConfigStd.MarshalIndent(report, "", "  ")
 	userMsg := fmt.Sprintf("请根据以下面试评估报告生成复习计划：\n\n%s", string(reportJSON))
 
 	// 优先用 ReAct（带 GitHub 工具，由模型自主调用）；失败或无工具时降级为单轮生成

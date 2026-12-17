@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/bytedance/sonic"
 	goredis "github.com/redis/go-redis/v9"
 
 	"interview-agent/internal/entity"
@@ -35,7 +36,7 @@ func fileHashKey(userID, filename string) string {
 
 // SaveProfile 保存用户画像到 Redis
 func (s *RedisStore) SaveProfile(ctx context.Context, profile *entity.UserProfile) error {
-	data, err := json.Marshal(profile)
+	data, err := sonic.ConfigStd.Marshal(profile)
 	if err != nil {
 		return fmt.Errorf("redis_store: marshal profile: %w", err)
 	}

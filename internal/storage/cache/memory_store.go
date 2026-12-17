@@ -10,6 +10,8 @@ import (
 	"sync"
 	"time"
 
+	"github.com/bytedance/sonic"
+
 	"interview-agent/internal/entity"
 )
 
@@ -30,7 +32,7 @@ func NewMemoryStore() *MemoryStore {
 
 // SaveProfile 保存用户画像到内存
 func (s *MemoryStore) SaveProfile(_ context.Context, profile *entity.UserProfile) error {
-	data, err := json.Marshal(profile)
+	data, err := sonic.ConfigStd.Marshal(profile)
 	if err != nil {
 		return err
 	}

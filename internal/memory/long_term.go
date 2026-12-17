@@ -146,7 +146,7 @@ func (m *LongTermMemory) AddInterviewRecord(ctx context.Context, userID string, 
 	return nil
 }
 
-// GetWeakPoints 获取用户的薄弱点（淘汰过期 + 按分数排序 + Top N）
+// GetWeakPoints 获取用户的薄弱点（淘汰过期 + 按分数排序 + Top N） // TODO 获取之前是不是应该先更新一下
 func (m *LongTermMemory) GetWeakPoints(ctx context.Context, userID string) []entity.WeakPoint {
 	profile, err := m.GetProfile(ctx, userID)
 	if err != nil || profile == nil {

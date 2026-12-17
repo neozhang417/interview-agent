@@ -8,6 +8,7 @@ import (
 	"log"
 	"time"
 
+	"github.com/bytedance/sonic"
 	_ "github.com/go-sql-driver/mysql"
 
 	"interview-agent/internal/entity"
@@ -97,8 +98,8 @@ func (s *MySQLStore) GetDB() *sql.DB {
 
 // SaveProfile 保存用户画像到 MySQL
 func (s *MySQLStore) SaveProfile(ctx context.Context, profile *entity.UserProfile) error {
-	skillJSON, _ := json.Marshal(profile.SkillLevel)
-	weakJSON, _ := json.Marshal(profile.WeakPoints)
+	skillJSON, _ := sonic.ConfigStd.Marshal(profile.SkillLevel)
+	weakJSON, _ := sonic.ConfigStd.Marshal(profile.WeakPoints)
 
 	query := `INSERT INTO user_profiles (user_id, name, skill_level, weak_points, updated_at)
 		VALUES (?, ?, ?, ?, NOW())

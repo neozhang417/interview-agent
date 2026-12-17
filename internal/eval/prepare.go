@@ -2,12 +2,13 @@ package eval
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"log"
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/bytedance/sonic"
 
 	"interview-agent/internal/config"
 	"interview-agent/internal/entity"
@@ -94,7 +95,7 @@ func prepareIndex(ctx context.Context, questionsDir, manifestPath string) error 
 	if err := os.MkdirAll(filepath.Dir(manifestPath), 0755); err != nil {
 		return fmt.Errorf("创建目录失败: %w", err)
 	}
-	manifestData, err := json.MarshalIndent(allEntries, "", "  ")
+	manifestData, err := sonic.ConfigStd.MarshalIndent(allEntries, "", "  ")
 	if err != nil {
 		return fmt.Errorf("序列化 manifest 失败: %w", err)
 	}

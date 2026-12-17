@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"interview-agent/common"
 
+	"github.com/bytedance/sonic"
 	"github.com/cloudwego/eino/components/model"
 	"github.com/cloudwego/eino/schema"
 
@@ -24,8 +25,8 @@ func NewQuestionPlanner(chatModel model.ChatModel) *QuestionPlanner {
 
 // PlanDirections Phase 1：根据 JD + 简历规划出题方向
 func (p *QuestionPlanner) PlanDirections(ctx context.Context, jd *imodel.JDAnalysis, match *imodel.ResumeMatchResult, weakPoints string) (*imodel.QuestionDirectionPlan, error) {
-	jdJSON, _ := json.MarshalIndent(jd, "", "  ")
-	matchJSON, _ := json.MarshalIndent(match, "", "  ")
+	jdJSON, _ := sonic.ConfigStd.MarshalIndent(jd, "", "  ")
+	matchJSON, _ := sonic.ConfigStd.MarshalIndent(match, "", "  ")
 
 	userMsg := fmt.Sprintf("## JD 分析结果\n\n%s\n\n## 简历匹配结果\n\n%s", string(jdJSON), string(matchJSON))
 
@@ -55,8 +56,8 @@ func (p *QuestionPlanner) PlanDirections(ctx context.Context, jd *imodel.JDAnaly
 // AssembleQuestions Phase 2：根据方向 + 题库匹配结果生成最终题目
 // directionDocs: 每个方向索引对应的题库匹配文档（可能为空）
 func (p *QuestionPlanner) AssembleQuestions(ctx context.Context, jd *imodel.JDAnalysis, match *imodel.ResumeMatchResult, directions *imodel.QuestionDirectionPlan, directionDocs []string) (*imodel.QuestionPlan, error) {
-	jdJSON, _ := json.MarshalIndent(jd, "", "  ")
-	matchJSON, _ := json.MarshalIndent(match, "", "  ")
+	jdJSON, _ := sonic.ConfigStd.MarshalIndent(jd, "", "  ")
+	matchJSON, _ := sonic.ConfigStd.MarshalIndent(match, "", "  ")
 
 	// 构建每个方向 + 对应的题库匹配情况
 	var directionsText string
