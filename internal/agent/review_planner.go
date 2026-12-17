@@ -4,8 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"interview-agent/common"
-	"log"
+	"log/slog"
 	"strings"
 	"time"
 
@@ -17,6 +16,7 @@ import (
 	"github.com/cloudwego/eino/flow/agent/react"
 	"github.com/cloudwego/eino/schema"
 
+	"interview-agent/common"
 	imodel "interview-agent/internal/entity"
 	"interview-agent/internal/mcp"
 )
@@ -47,7 +47,7 @@ func (p *ReviewPlanner) Plan(ctx context.Context, report *imodel.EvaluationRepor
 	content, err := p.generateWithReactAgent(ctx, userMsg)
 	if err != nil || strings.TrimSpace(content) == "" {
 		if err != nil {
-			log.Printf("[ReviewPlanner] ReAct 执行失败，降级为单轮生成: %v", err)
+			slog.Warn("ReAct 执行失败，降级为单轮生成", "component", "review_planner", "error", err)
 		}
 		messages := []*schema.Message{
 			schema.SystemMessage(reviewPlannerInstruction),
@@ -55,7 +55,7 @@ func (p *ReviewPlanner) Plan(ctx context.Context, report *imodel.EvaluationRepor
 		}
 		resp, gErr := p.chatModel.Generate(ctx, messages)
 		if gErr != nil {
-			return nil, fmt.Errorf("review_planner: generate: %w", gErr)
+			return nil, gErr
 		}
 		content = resp.Content
 	}
@@ -63,7 +63,7 @@ func (p *ReviewPlanner) Plan(ctx context.Context, report *imodel.EvaluationRepor
 	result := &imodel.ReviewPlan{}
 	jsonStr := common.ExtractJSON(content)
 	if err := json.Unmarshal([]byte(jsonStr), result); err != nil {
-		return nil, fmt.Errorf("review_planner: parse response: %w\nraw: %s", err, content)
+		return nil, err
 	}
 
 	result.SessionID = report.SessionID
@@ -85,7 +85,7 @@ func (p *ReviewPlanner) generateWithReactAgent(ctx context.Context, userMsg stri
 		p.searchGitHubRepos,
 	)
 	if err != nil {
-		return "", fmt.Errorf("build github tool: %w", err)
+		return "", err
 	}
 
 	agent, err := react.NewAgent(ctx, &react.AgentConfig{
@@ -96,7 +96,7 @@ func (p *ReviewPlanner) generateWithReactAgent(ctx context.Context, userMsg stri
 		},
 	})
 	if err != nil {
-		return "", fmt.Errorf("new react agent: %w", err)
+		return "", err
 	}
 
 	msg, err := agent.Generate(ctx, []*schema.Message{schema.UserMessage(userMsg)})

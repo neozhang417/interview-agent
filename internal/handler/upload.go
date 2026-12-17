@@ -6,7 +6,7 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"fmt"
-	"log"
+	"log/slog"
 	"strings"
 
 	"interview-agent/internal/loader"
@@ -34,7 +34,7 @@ func (ws *WSSession) handleUploadQuestions(ctx context.Context, filename, base64
 	if ws.cfg.RedisStore != nil {
 		existingHash, err := ws.cfg.RedisStore.GetFileHash(ctx, ws.userID, filename)
 		if err != nil {
-			log.Printf("[Upload] 查询文件 hash 失败: %v", err)
+			slog.Warn("查询文件哈希失败", "component", "upload", "error", err)
 		} else if existingHash == fileHash {
 			ws.sendMsg(ServerMsg{Type: "upload_result", Content: "该题库已导入，无需重复上传"})
 			return
@@ -94,7 +94,7 @@ func (ws *WSSession) handleUploadQuestions(ctx context.Context, filename, base64
 	// 6. 更新 Redis 文件 hash
 	if ws.cfg.RedisStore != nil {
 		if err := ws.cfg.RedisStore.SaveFileHash(ctx, ws.userID, filename, fileHash); err != nil {
-			log.Printf("[Upload] 保存文件 hash 失败: %v", err)
+			slog.Warn("保存文件哈希失败", "component", "upload", "error", err)
 		}
 	}
 

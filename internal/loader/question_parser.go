@@ -3,8 +3,9 @@ package loader
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
-	"log"
+	"log/slog"
 	"strings"
 	"time"
 
@@ -82,22 +83,23 @@ func ParseQuestionBank(ctx context.Context, chatModel model.ChatModel, rawText s
 	if len(rawText) <= maxSegmentLen {
 		parsed, err := parseSegment(ctx, chatModel, rawText)
 		if err != nil {
-			return nil, fmt.Errorf("question_parser: %w", err)
+			return nil, err
 		}
 		allRaw = parsed
 	} else {
 		segments := splitByQuestion(rawText, maxSegmentLen)
-		log.Printf("[question_parser] 文本过长（%d 字符），拆分为 %d 段分别解析", len(rawText), len(segments))
+		logger := slog.With("component", "question_parser")
+		logger.Info("题库文本分段解析", "bytes", len(rawText), "segments", len(segments))
 		for i, seg := range segments {
-			log.Printf("[question_parser] 解析第 %d/%d 段（%d 字符）...", i+1, len(segments), len(seg))
+			logger.Debug("正在解析题库分段", "segment", i+1, "bytes", len(seg))
 			segCtx, cancel := context.WithTimeout(ctx, 3*time.Minute)
 			parsed, err := parseSegment(segCtx, chatModel, seg)
 			cancel()
 			if err != nil {
-				log.Printf("[question_parser] 第 %d 段解析失败: %v，跳过", i+1, err)
+				logger.Warn("分段解析失败，跳过此段", "segment", i+1, "error", err)
 				continue
 			}
-			log.Printf("[question_parser] 第 %d 段解析出 %d 道题", i+1, len(parsed))
+			logger.Debug("题库分段解析完成", "segment", i+1, "questions", len(parsed))
 			allRaw = append(allRaw, parsed...)
 		}
 	}
@@ -136,7 +138,7 @@ func parseSegment(ctx context.Context, chatModel model.ChatModel, text string) (
 
 	resp, err := chatModel.Generate(ctx, messages)
 	if err != nil {
-		return nil, fmt.Errorf("question_parser: llm generate: %w", err)
+		return nil, err
 	}
 
 	// 提取 JSON（LLM 可能输出 markdown 代码块包裹的 JSON）
@@ -148,11 +150,11 @@ func parseSegment(ctx context.Context, chatModel model.ChatModel, text string) (
 		repaired := tryRepairJSONArray(content)
 		if repaired != "" {
 			if err2 := json.Unmarshal([]byte(repaired), &questions); err2 == nil {
-				log.Printf("[question_parser] JSON 被截断，自动修复成功（恢复 %d 道题）", len(questions))
+				slog.Warn("已修复截断的题库 JSON", "component", "question_parser", "questions", len(questions))
 				return questions, nil
 			}
 		}
-		return nil, fmt.Errorf("question_parser: json parse: %w", err)
+		return nil, err
 	}
 
 	return questions, nil
@@ -184,19 +186,19 @@ func validateQuestion(q *ParsedQuestion) error {
 	q.Type = strings.TrimSpace(strings.ToLower(q.Type))
 
 	if len(q.Content) < 10 {
-		return fmt.Errorf("content 长度不足（仅 %d 字符，要求 ≥ 10）", len(q.Content))
+		return errors.New(fmt.Sprintf("content 长度不足（仅 %d 字符，要求 ≥ 10）", len(q.Content)))
 	}
 	if len(q.Reference) < 10 {
-		return fmt.Errorf("reference 长度不足（仅 %d 字符，要求 ≥ 10）", len(q.Reference))
+		return errors.New(fmt.Sprintf("reference 长度不足（仅 %d 字符，要求 ≥ 10）", len(q.Reference)))
 	}
 	if !validDifficulties[q.Difficulty] {
-		return fmt.Errorf("difficulty 值 %q 不在合法枚举中（仅允许 easy/medium/hard）", q.Difficulty)
+		return errors.New(fmt.Sprintf("difficulty 值 %q 不在合法枚举中（仅允许 easy/medium/hard）", q.Difficulty))
 	}
 	if !validTypes[q.Type] {
-		return fmt.Errorf("type 值 %q 不在合法枚举中（仅允许 basic/project/design/algorithm）", q.Type)
+		return errors.New(fmt.Sprintf("type 值 %q 不在合法枚举中（仅允许 basic/project/design/algorithm）", q.Type))
 	}
 	if len(q.Skills) == 0 {
-		return fmt.Errorf("skills 为空数组")
+		return errors.New("skills 为空数组")
 	}
 	// 清理 skills 中的空值
 	cleaned := make([]string, 0, len(q.Skills))
@@ -207,7 +209,7 @@ func validateQuestion(q *ParsedQuestion) error {
 		}
 	}
 	if len(cleaned) == 0 {
-		return fmt.Errorf("skills 全部为空字符串")
+		return errors.New("skills 全部为空字符串")
 	}
 	q.Skills = cleaned
 
@@ -253,7 +255,7 @@ func splitByQuestion(text string, maxLen int) []string {
 		header := strings.TrimSpace(strings.Join(lines[:splitPoints[0]], "\n"))
 		if header != "" {
 			// 开头说明文字不含题目，跳过
-			log.Printf("[question_parser] 跳过标题前的说明文字（%d 字符）", len(header))
+			slog.Debug("跳过标题前的说明文字", "component", "question_parser", "bytes", len(header))
 		}
 	}
 

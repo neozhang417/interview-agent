@@ -3,7 +3,6 @@ package agent
 import (
 	"context"
 	"errors"
-	"fmt"
 	"io"
 	"strings"
 
@@ -43,7 +42,7 @@ func (c *ChatAgent) buildMessages(history []*schema.Message, userInput string) [
 func (c *ChatAgent) Chat(ctx context.Context, history []*schema.Message, userInput string) (string, error) {
 	resp, err := c.chatModel.Generate(ctx, c.buildMessages(history, userInput))
 	if err != nil {
-		return "", fmt.Errorf("chat_agent: generate: %w", err)
+		return "", err
 	}
 
 	return resp.Content, nil
@@ -58,7 +57,7 @@ func (c *ChatAgent) ChatStream(
 ) (string, error) {
 	stream, err := c.chatModel.Stream(ctx, c.buildMessages(history, userInput))
 	if err != nil {
-		return "", fmt.Errorf("chat_agent: stream: %w", err)
+		return "", err
 	}
 	defer stream.Close()
 
@@ -69,7 +68,7 @@ func (c *ChatAgent) ChatStream(
 			break
 		}
 		if err != nil {
-			return sb.String(), fmt.Errorf("chat_agent: stream recv: %w", err)
+			return sb.String(), err
 		}
 		if chunk == nil || chunk.Content == "" {
 			continue
@@ -81,7 +80,7 @@ func (c *ChatAgent) ChatStream(
 	}
 
 	if sb.Len() == 0 {
-		return "", fmt.Errorf("chat_agent: stream returned empty content")
+		return "", errors.New("chat_agent: stream returned empty content")
 	}
 	return sb.String(), nil
 }

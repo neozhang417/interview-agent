@@ -4,12 +4,12 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"interview-agent/common"
 	"time"
 
 	"github.com/cloudwego/eino/components/model"
 	"github.com/cloudwego/eino/schema"
 
+	"interview-agent/common"
 	imodel "interview-agent/internal/entity"
 )
 
@@ -56,13 +56,13 @@ func (e *Evaluator) Evaluate(ctx context.Context, state *imodel.InterviewState, 
 
 	resp, err := e.chatModel.Generate(ctx, messages)
 	if err != nil {
-		return nil, fmt.Errorf("evaluator: generate: %w", err)
+		return nil, err
 	}
 
 	result := &imodel.EvaluationReport{}
 	content := common.ExtractJSON(resp.Content)
 	if err := json.Unmarshal([]byte(content), result); err != nil {
-		return nil, fmt.Errorf("evaluator: parse response: %w\nraw: %s", err, resp.Content)
+		return nil, err
 	}
 
 	result.SessionID = state.SessionID

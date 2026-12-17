@@ -1,6 +1,7 @@
 package loader
 
 import (
+	"errors"
 	"fmt"
 	"strings"
 
@@ -11,14 +12,14 @@ import (
 func loadPDF(path string) (string, error) {
 	f, r, err := pdf.Open(path)
 	if err != nil {
-		return "", fmt.Errorf("loader: 打开 PDF 失败: %w", err)
+		return "", err
 	}
 	defer f.Close()
 
 	var sb strings.Builder
 	totalPage := r.NumPage()
 	if totalPage == 0 {
-		return "", fmt.Errorf("loader: PDF 页数为 0: %s", path)
+		return "", errors.New(fmt.Sprintf("loader: PDF 页数为 0: %s", path))
 	}
 
 	for i := 1; i <= totalPage; i++ {
@@ -36,7 +37,7 @@ func loadPDF(path string) (string, error) {
 
 	content := strings.TrimSpace(sb.String())
 	if content == "" {
-		return "", fmt.Errorf("loader: PDF 未提取到文本（可能是扫描件）: %s", path)
+		return "", errors.New(fmt.Sprintf("loader: PDF 未提取到文本（可能是扫描件）: %s", path))
 	}
 	return content, nil
 }

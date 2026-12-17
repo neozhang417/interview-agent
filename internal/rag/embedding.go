@@ -3,7 +3,6 @@ package rag
 
 import (
 	"context"
-	"fmt"
 
 	embOpenAI "github.com/cloudwego/eino-ext/components/embedding/openai"
 	"github.com/cloudwego/eino/components/embedding"
@@ -19,7 +18,7 @@ func NewEmbedder(ctx context.Context, apiKey, baseURL, model string) (embedding.
 		EncodingFormat: &encodingFmt,
 	})
 	if err != nil {
-		return nil, fmt.Errorf("rag: create embedder: %w", err)
+		return nil, err
 	}
 	return embedder, nil
 }

@@ -105,7 +105,7 @@ func (o *Orchestrator) nodeEvaluation(ctx context.Context, ic *interviewCtx) err
 
 	report, err := o.evaluator.Evaluate(ctx, state, ic.jdAnalysis.Position, ic.resume.Name, ic.userTerminated)
 	if err != nil {
-		return fmt.Errorf("orchestrator: evaluate: %w", err)
+		return err
 	}
 	ic.report = report
 	ic.session.Report = report
@@ -121,7 +121,7 @@ func (o *Orchestrator) nodeReviewPlan(ctx context.Context, ic *interviewCtx) err
 
 	reviewPlan, err := o.reviewPlanner.Plan(ctx, ic.report)
 	if err != nil {
-		return fmt.Errorf("orchestrator: review plan: %w", err)
+		return err
 	}
 	ic.session.ReviewPlan = reviewPlan
 	ic.session.Status = imodel.StatusCompleted

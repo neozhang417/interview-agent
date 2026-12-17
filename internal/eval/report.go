@@ -12,12 +12,9 @@ import (
 func SaveReportJSON(report *EvalReport, filePath string) error {
 	data, err := sonic.ConfigStd.MarshalIndent(report, "", "  ")
 	if err != nil {
-		return fmt.Errorf("marshal report: %w", err)
+		return err
 	}
-	if err := os.WriteFile(filePath, data, 0644); err != nil {
-		return fmt.Errorf("write report to %s: %w", filePath, err)
-	}
-	return nil
+	return os.WriteFile(filePath, data, 0644)
 }
 
 func SaveReportMarkdown(report *EvalReport, filePath string) error {

@@ -2,7 +2,6 @@ package config
 
 import (
 	"context"
-	"fmt"
 
 	"github.com/cloudwego/eino-ext/components/model/openai"
 	"github.com/cloudwego/eino/components/model"
@@ -25,7 +24,7 @@ func NewChatModelWithModel(ctx context.Context, cfg *Config, modelName string) (
 		ExtraFields: map[string]any{"enable_thinking": false},
 	})
 	if err != nil {
-		return nil, fmt.Errorf("config: create chat model(%s): %w", modelName, err)
+		return nil, err
 	}
 	return chatModel, nil
 }

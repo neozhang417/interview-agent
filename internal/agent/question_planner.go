@@ -4,12 +4,12 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"interview-agent/common"
 
 	"github.com/bytedance/sonic"
 	"github.com/cloudwego/eino/components/model"
 	"github.com/cloudwego/eino/schema"
 
+	"interview-agent/common"
 	imodel "interview-agent/internal/entity"
 )
 
@@ -41,13 +41,13 @@ func (p *QuestionPlanner) PlanDirections(ctx context.Context, jd *imodel.JDAnaly
 
 	resp, err := p.chatModel.Generate(ctx, messages)
 	if err != nil {
-		return nil, fmt.Errorf("question_planner: plan directions: %w", err)
+		return nil, err
 	}
 
 	result := &imodel.QuestionDirectionPlan{}
 	content := common.ExtractJSON(resp.Content)
 	if err := json.Unmarshal([]byte(content), result); err != nil {
-		return nil, fmt.Errorf("question_planner: parse directions: %w\nraw: %s", err, resp.Content)
+		return nil, err
 	}
 
 	return result, nil
@@ -85,13 +85,13 @@ func (p *QuestionPlanner) AssembleQuestions(ctx context.Context, jd *imodel.JDAn
 
 	resp, err := p.chatModel.Generate(ctx, messages)
 	if err != nil {
-		return nil, fmt.Errorf("question_planner: assemble questions: %w", err)
+		return nil, err
 	}
 
 	result := &imodel.QuestionPlan{}
 	content := common.ExtractJSON(resp.Content)
 	if err := json.Unmarshal([]byte(content), result); err != nil {
-		return nil, fmt.Errorf("question_planner: parse questions: %w\nraw: %s", err, resp.Content)
+		return nil, err
 	}
 
 	return result, nil

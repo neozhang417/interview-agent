@@ -5,13 +5,13 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"interview-agent/common"
 	"io"
 	"strings"
 
 	"github.com/cloudwego/eino/components/model"
 	"github.com/cloudwego/eino/schema"
 
+	"interview-agent/common"
 	imodel "interview-agent/internal/entity"
 )
 
@@ -102,7 +102,7 @@ func (iv *Interviewer) AskQuestion(ctx context.Context, state *imodel.InterviewS
 
 	resp, err := iv.chatModel.Generate(ctx, messages)
 	if err != nil {
-		return "", fmt.Errorf("interviewer: ask question: %w", err)
+		return "", err
 	}
 
 	return resp.Content, nil
@@ -134,12 +134,7 @@ func (iv *Interviewer) AskQuestionStream(ctx context.Context, state *imodel.Inte
 		schema.UserMessage(fmt.Sprintf("请以面试官的身份直接提出以下面试题，保持简洁，不要加额外的铺垫、背景说明或解释：\n\n%s", question.Content)),
 	)
 
-	stream, err := iv.chatModel.Stream(ctx, messages)
-	if err != nil {
-		return nil, fmt.Errorf("interviewer: stream question: %w", err)
-	}
-
-	return stream, nil
+	return iv.chatModel.Stream(ctx, messages)
 }
 
 // ScoreAnswer 评估候选人的回答
@@ -152,13 +147,13 @@ func (iv *Interviewer) ScoreAnswer(ctx context.Context, question *imodel.Planned
 
 	resp, err := iv.chatModel.Generate(ctx, messages)
 	if err != nil {
-		return nil, fmt.Errorf("interviewer: score answer: %w", err)
+		return nil, err
 	}
 
 	result := &AnswerScore{}
 	content := common.ExtractJSON(resp.Content)
 	if err := json.Unmarshal([]byte(content), result); err != nil {
-		return nil, fmt.Errorf("interviewer: parse score: %w\nraw: %s", err, resp.Content)
+		return nil, err
 	}
 
 	return result, nil
@@ -184,7 +179,7 @@ func (iv *Interviewer) UpdateCandidateProfile(ctx context.Context, currentProfil
 
 	resp, err := iv.chatModel.Generate(ctx, messages)
 	if err != nil {
-		return currentProfile, fmt.Errorf("interviewer: update profile: %w", err)
+		return currentProfile, err
 	}
 
 	return resp.Content, nil
@@ -219,7 +214,7 @@ func (iv *Interviewer) FollowUp(ctx context.Context, state *imodel.InterviewStat
 
 	resp, err := iv.chatModel.Generate(ctx, messages)
 	if err != nil {
-		return "", fmt.Errorf("interviewer: follow up: %w", err)
+		return "", err
 	}
 
 	return resp.Content, nil

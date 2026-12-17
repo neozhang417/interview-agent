@@ -8,6 +8,8 @@ import (
 	"strings"
 
 	"github.com/bytedance/sonic"
+
+	"interview-agent/internal/console"
 )
 
 func generateDataset(manifestPath, datasetPath string, targetCount int) error {
@@ -76,17 +78,17 @@ func generateDataset(manifestPath, datasetPath string, targetCount int) error {
 	// 写出
 	out, err := sonic.ConfigStd.MarshalIndent(samples, "", "  ")
 	if err != nil {
-		return fmt.Errorf("[GenDataset] 序列化失败: %w", err)
+		return err
 	}
 	if err := os.MkdirAll(filepath.Dir(datasetPath), 0755); err != nil {
-		return fmt.Errorf("[GenDataset] 创建目录失败: %w", err)
+		return err
 	}
 	if err := os.WriteFile(datasetPath, out, 0644); err != nil {
-		return fmt.Errorf("[GenDataset] 写入失败: %w", err)
+		return err
 	}
 
-	fmt.Printf("\n======== 评估数据集生成完成 ========\n")
-	fmt.Printf("样本总数:   %d\n", len(samples))
+	console.Stdout.Info("\n======== 评估数据集生成完成 ========\n")
+	console.Stdout.Info(fmt.Sprintf("样本总数:   %d\n", len(samples)))
 	for _, t := range topics {
 		displayName := topicDisplayName(t)
 		count := 0
@@ -95,10 +97,10 @@ func generateDataset(manifestPath, datasetPath string, targetCount int) error {
 				count++
 			}
 		}
-		fmt.Printf("  %s: %d 条\n", displayName, count)
+		console.Stdout.Info(fmt.Sprintf("  %s: %d 条\n", displayName, count))
 	}
-	fmt.Printf("输出路径:   %s\n", datasetPath)
-	fmt.Printf("\n下一步：运行 go run . eval -note baseline 执行评估\n")
+	console.Stdout.Info(fmt.Sprintf("输出路径:   %s\n", datasetPath))
+	console.Stdout.Info("\n下一步：运行 go run . eval -note baseline 执行评估\n")
 	return nil
 }
 

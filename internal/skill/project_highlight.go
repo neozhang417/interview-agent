@@ -3,11 +3,12 @@ package skill
 import (
 	"context"
 	"fmt"
-	"interview-agent/common"
 	"strings"
 
 	"github.com/cloudwego/eino/components/model"
 	"github.com/cloudwego/eino/schema"
+
+	"interview-agent/common"
 )
 
 // projectTriggers 触发项目亮点提炼的关键词
@@ -122,7 +123,7 @@ func (p *ProjectHighlightSkill) analyzeProject(ctx context.Context, projectDesc 
 
 	resp, err := p.chatModel.Generate(ctx, []*schema.Message{schema.UserMessage(prompt)})
 	if err != nil {
-		return nil, fmt.Errorf("project_highlight: 分析失败: %w", err)
+		return nil, err
 	}
 
 	state.Data["analysis"] = resp.Content

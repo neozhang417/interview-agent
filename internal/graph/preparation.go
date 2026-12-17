@@ -23,7 +23,7 @@ func (o *Orchestrator) nodeJDAnalysis(ctx context.Context, ic *interviewCtx) err
 
 	jdAnalysis, err := o.jdAnalyzer.Analyze(ctx, ic.jdText)
 	if err != nil {
-		return fmt.Errorf("orchestrator: jd analysis: %w", err)
+		return err
 	}
 	ic.jdAnalysis = jdAnalysis
 	ic.session.JDAnalysis = jdAnalysis
@@ -42,7 +42,7 @@ func (o *Orchestrator) nodeResumeMatch(ctx context.Context, ic *interviewCtx) er
 
 	matchResult, err := o.resumeMatcher.Match(ctx, ic.jdAnalysis, ic.resume)
 	if err != nil {
-		return fmt.Errorf("orchestrator: resume match: %w", err)
+		return err
 	}
 	ic.matchResult = matchResult
 	ic.session.MatchResult = matchResult

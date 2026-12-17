@@ -4,10 +4,11 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"interview-agent/common"
 
 	"github.com/cloudwego/eino/components/model"
 	"github.com/cloudwego/eino/schema"
+
+	"interview-agent/common"
 )
 
 // EvalResult RAG 评估结果
@@ -68,7 +69,7 @@ func (e *Evaluator) Evaluate(ctx context.Context, question string, docs []*schem
 
 	resp, err := e.chatModel.Generate(ctx, messages)
 	if err != nil {
-		return nil, fmt.Errorf("rag_evaluator: generate: %w", err)
+		return nil, err
 	}
 
 	var raw struct {
@@ -79,7 +80,7 @@ func (e *Evaluator) Evaluate(ctx context.Context, question string, docs []*schem
 	}
 	content := common.ExtractJSON(resp.Content)
 	if err := json.Unmarshal([]byte(content), &raw); err != nil {
-		return nil, fmt.Errorf("rag_evaluator: parse response: %w", err)
+		return nil, err
 	}
 
 	return &EvalResult{
@@ -164,13 +165,13 @@ func (e *Evaluator) EvaluateQuestionBank(ctx context.Context, jdSkills string, d
 
 	resp, err := e.chatModel.Generate(ctx, messages)
 	if err != nil {
-		return nil, fmt.Errorf("rag_evaluator: evaluate question bank: %w", err)
+		return nil, err
 	}
 
 	var result QuestionBankEvalResult
 	content := common.ExtractJSON(resp.Content)
 	if err := json.Unmarshal([]byte(content), &result); err != nil {
-		return nil, fmt.Errorf("rag_evaluator: parse question bank eval: %w", err)
+		return nil, err
 	}
 
 	result.Completeness = result.Recall // 保持兼容

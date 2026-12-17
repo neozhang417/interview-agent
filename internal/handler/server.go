@@ -3,7 +3,7 @@ package handler
 import (
 	"context"
 	"errors"
-	"log"
+	"log/slog"
 	"net"
 	"net/http"
 	"sync"
@@ -59,6 +59,7 @@ func (s *Server) Start(ctx context.Context, addr string) error {
 func (s *Server) serve(ctx context.Context, ln net.Listener) error {
 	srv := &http.Server{
 		Handler:     s.routes(),
+		ErrorLog:    slog.NewLogLogger(slog.With("component", "http").Handler(), slog.LevelError),
 		BaseContext: func(net.Listener) context.Context { return ctx },
 	}
 	done := make(chan error, 1)
@@ -112,13 +113,13 @@ func (s *Server) handleWebSocket(w http.ResponseWriter, r *http.Request) {
 	if s.cfg.AuthService != nil {
 		token := r.URL.Query().Get("token")
 		if token == "" {
-			log.Printf("[WebSocket] 鉴权失败: 缺少 token")
+			slog.Warn("WebSocket 鉴权失败", "component", "websocket", "reason", "missing_token")
 			http.Error(w, "未授权：缺少 token", http.StatusUnauthorized)
 			return
 		}
 		username, err := s.cfg.AuthService.ValidateToken(token)
 		if err != nil {
-			log.Printf("[WebSocket] 鉴权失败: token 无效: %v", err)
+			slog.Warn("WebSocket 鉴权失败", "component", "websocket", "reason", "invalid_token")
 			http.Error(w, "未授权：token 无效", http.StatusUnauthorized)
 			return
 		}
@@ -131,10 +132,10 @@ func (s *Server) handleWebSocket(w http.ResponseWriter, r *http.Request) {
 	defer s.sessions.Done()
 	conn, err := upgrader.Upgrade(w, r, nil)
 	if err != nil {
-		log.Printf("[WebSocket] 升级失败: %v", err)
+		slog.Warn("WebSocket 升级失败", "component", "websocket", "error", err)
 		return
 	}
-	log.Printf("[WebSocket] 新连接，用户: %s", userID)
+	slog.Info("WebSocket 已连接", "component", "websocket", "user_id", userID)
 
 	session := NewWSSession(conn, s.cfg, userID)
 	session.Run(r.Context())

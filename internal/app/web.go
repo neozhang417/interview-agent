@@ -2,7 +2,7 @@ package app
 
 import (
 	"context"
-	"fmt"
+	"log/slog"
 	"os"
 	"os/signal"
 	"syscall"
@@ -19,7 +19,7 @@ import (
 func runWeb(ctx context.Context, deps graph.OrchestratorConfig, redisStore *redis.RedisStore, cfg *config.Config) error {
 	authService, err := auth.NewService(deps.MySQLStore.GetDB(), cfg.JWT.Secret)
 	if err != nil {
-		return fmt.Errorf("创建认证服务失败: %w", err)
+		return err
 	}
 
 	registry := skill.NewSkillRegistry()
@@ -39,7 +39,6 @@ func runWeb(ctx context.Context, deps graph.OrchestratorConfig, redisStore *redi
 	ctx, stop := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	addr := ":" + cfg.WebPort
-	fmt.Printf("\n[Web] 服务器启动: http://localhost%s\n", addr)
-	fmt.Println("[Web] 前端请访问: http://localhost:5173")
+	slog.Info("启动 Web 服务", "component", "web", "addr", addr, "url", "http://localhost"+addr, "frontend", "http://localhost:5173")
 	return server.Start(ctx, addr)
 }

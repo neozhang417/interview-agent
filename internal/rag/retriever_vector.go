@@ -3,7 +3,7 @@ package rag
 import (
 	"context"
 	"fmt"
-	"log"
+	"log/slog"
 	"time"
 
 	"github.com/bytedance/sonic"
@@ -39,7 +39,7 @@ func floatVectorConverter(_ context.Context, docs []*schema.Document, vectors []
 	for idx, doc := range docs {
 		metadata, err := sonic.Marshal(doc.MetaData)
 		if err != nil {
-			return nil, fmt.Errorf("failed to marshal metadata: %w", err)
+			return nil, err
 		}
 		vec32 := make([]float32, len(vectors[idx]))
 		for i, v := range vectors[idx] {
@@ -79,9 +79,10 @@ func NewMilvusStore(ctx context.Context, addr string, embedder embedding.Embedde
 		Address: addr,
 	})
 	if err != nil {
-		return nil, fmt.Errorf("milvus: connect to %s: %w", addr, err)
+		return nil, err
 	}
-	log.Printf("[Milvus] 已连接: %s", addr)
+	logger := slog.With("component", "milvus", "collection", CollectionName)
+	logger.Info("已连接 Milvus", "addr", addr)
 
 	// 2. 创建 indexer（用于写入文档）
 	// 使用超时 context，防止 eino-ext 内部 LoadCollection 卡住
@@ -117,26 +118,14 @@ func NewMilvusStore(ctx context.Context, addr string, embedder embedding.Embedde
 	case res := <-idxCh:
 		if res.err != nil {
 			cli.Close()
-			return nil, fmt.Errorf("milvus: create indexer: %w", res.err)
+			return nil, res.err
 		}
 		idx = res.idx
 	case <-initCtx.Done():
 		cli.Close()
-		log.Println("============================================================")
-		log.Println("[Milvus] collection 加载超时！")
-		log.Println("这是 Milvus standalone 的已知问题：重启后节点 ID 变更")
-		log.Println("导致 LoadCollection 永久卡住。")
-		log.Println("")
-		log.Println("请执行以下命令清空 Milvus 数据后重启：")
-		log.Println("  docker compose down")
-		log.Println("  docker volume rm interview-agent_milvus_data")
-		log.Println("  docker compose up -d")
-		log.Println("")
-		log.Println("注意：清空后需要重新上传题库。")
-		log.Println("============================================================")
-		return nil, fmt.Errorf("milvus: collection 加载超时（30s），请清空 Milvus 数据后重启，详见上方日志")
+		return nil, initCtx.Err()
 	}
-	log.Printf("[Milvus] Indexer 就绪，集合: %s", CollectionName)
+	logger.Info("索引器就绪")
 
 	// 3. 创建 retriever（用于检索）
 	if topK <= 0 {
@@ -170,9 +159,9 @@ func NewMilvusStore(ctx context.Context, addr string, embedder embedding.Embedde
 	})
 	if err != nil {
 		cli.Close()
-		return nil, fmt.Errorf("milvus: create retriever: %w", err)
+		return nil, err
 	}
-	log.Printf("[Milvus] Retriever 就绪，TopK: %d", topK)
+	logger.Info("检索器就绪", "top_k", topK)
 
 	return &MilvusStore{
 		client:    cli,
@@ -195,13 +184,13 @@ func (s *MilvusStore) Store(ctx context.Context, docs []*schema.Document) ([]str
 		batch := docs[i:end]
 		ids, err := s.indexer.Store(ctx, batch)
 		if err != nil {
-			return allIDs, fmt.Errorf("milvus: store batch %d-%d: %w", i, end, err)
+			return allIDs, err
 		}
 		allIDs = append(allIDs, ids...)
-		log.Printf("[Milvus] 写入批次 %d-%d，%d 篇文档", i, end, len(ids))
+		slog.Debug("Milvus 批次写入完成", "component", "milvus", "start", i, "end", end, "documents", len(ids))
 	}
 
-	log.Printf("[Milvus] 共写入 %d 篇文档", len(allIDs))
+	slog.Info("Milvus 文档写入完成", "component", "milvus", "documents", len(allIDs))
 	return allIDs, nil
 }
 
@@ -219,9 +208,9 @@ func (s *MilvusStore) Close() error {
 func (s *MilvusStore) DeleteByUserID(ctx context.Context, userID string) error {
 	expr := fmt.Sprintf(`user_id == %q`, userID)
 	if err := s.client.Delete(ctx, CollectionName, "", expr); err != nil {
-		return fmt.Errorf("milvus: delete by user_id %s: %w", userID, err)
+		return err
 	}
-	log.Printf("[Milvus] 已删除用户 %s 的所有题目", userID)
+	slog.Info("Milvus 已删除用户的所有题目", "component", "milvus", "user_id", userID)
 	return nil
 }
 
@@ -229,9 +218,9 @@ func (s *MilvusStore) DeleteByUserID(ctx context.Context, userID string) error {
 func (s *MilvusStore) DeleteBySourceFile(ctx context.Context, userID, sourceFile string) error {
 	expr := fmt.Sprintf(`user_id == %q && source_file == %q`, userID, sourceFile)
 	if err := s.client.Delete(ctx, CollectionName, "", expr); err != nil {
-		return fmt.Errorf("milvus: delete by source_file: %w", err)
+		return err
 	}
-	log.Printf("[Milvus] 已删除用户 %s 文件 %s 的题目", userID, sourceFile)
+	slog.Info("Milvus 已删除指定文件的题目", "component", "milvus", "user_id", userID, "file", sourceFile)
 	return nil
 }
 

@@ -3,6 +3,7 @@ package loader
 
 import (
 	"encoding/base64"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -12,7 +13,7 @@ import (
 // LoadFile 根据文件扩展名自动选择解析器，返回纯文本内容
 func LoadFile(path string) (string, error) {
 	if _, err := os.Stat(path); os.IsNotExist(err) {
-		return "", fmt.Errorf("loader: 文件不存在: %s", path)
+		return "", errors.New(fmt.Sprintf("loader: 文件不存在: %s", path))
 	}
 
 	ext := strings.ToLower(filepath.Ext(path))
@@ -24,7 +25,7 @@ func LoadFile(path string) (string, error) {
 	case ".docx":
 		return loadDOCX(path)
 	case ".doc":
-		return "", fmt.Errorf("loader: 不支持 .doc 格式（Word 97-2003），请转换为 .docx")
+		return "", errors.New("loader: 不支持 .doc 格式（Word 97-2003），请转换为 .docx")
 	default:
 		// 尝试当纯文本读取
 		return loadText(path)
@@ -35,7 +36,7 @@ func LoadFile(path string) (string, error) {
 func ParseBase64File(filename string, base64Data string) (string, error) {
 	data, err := base64.StdEncoding.DecodeString(base64Data)
 	if err != nil {
-		return "", fmt.Errorf("base64 解码失败: %w", err)
+		return "", err
 	}
 
 	return ParseFileBytes(filename, data)
@@ -45,15 +46,15 @@ func ParseBase64File(filename string, base64Data string) (string, error) {
 func ParseFileBytes(filename string, data []byte) (string, error) {
 	f, err := os.CreateTemp("", "ia-upload-*"+filepath.Ext(filename))
 	if err != nil {
-		return "", fmt.Errorf("创建临时文件失败: %w", err)
+		return "", err
 	}
 	defer os.Remove(f.Name())
 	if _, err := f.Write(data); err != nil {
 		_ = f.Close()
-		return "", fmt.Errorf("写入临时文件失败: %w", err)
+		return "", err
 	}
 	if err := f.Close(); err != nil {
-		return "", fmt.Errorf("关闭临时文件失败: %w", err)
+		return "", err
 	}
 	return LoadFile(f.Name())
 }
@@ -62,11 +63,11 @@ func ParseFileBytes(filename string, data []byte) (string, error) {
 func loadText(path string) (string, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
-		return "", fmt.Errorf("loader: 读取文件失败: %w", err)
+		return "", err
 	}
 	content := strings.TrimSpace(string(data))
 	if content == "" {
-		return "", fmt.Errorf("loader: 文件内容为空: %s", path)
+		return "", errors.New(fmt.Sprintf("loader: 文件内容为空: %s", path))
 	}
 	return content, nil
 }

@@ -4,7 +4,6 @@ import (
 	"context"
 	"database/sql"
 	"errors"
-	"fmt"
 	"strings"
 )
 
@@ -29,10 +28,8 @@ func (d *UserDAO) Migrate(ctx context.Context) error {
 		password_hash VARCHAR(256) NOT NULL,
 		created_at DATETIME DEFAULT CURRENT_TIMESTAMP
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`
-	if _, err := d.db.ExecContext(ctx, query); err != nil {
-		return fmt.Errorf("dao: migrate users: %w", err)
-	}
-	return nil
+	_, err := d.db.ExecContext(ctx, query)
+	return err
 }
 
 // Create 新增用户
@@ -41,13 +38,10 @@ func (d *UserDAO) Create(ctx context.Context, username, passwordHash string) err
 		"INSERT INTO users (username, password_hash) VALUES (?, ?)",
 		username, passwordHash,
 	)
-	if err != nil {
-		if isDuplicateEntry(err) {
-			return ErrDuplicateUser
-		}
-		return fmt.Errorf("dao: insert user: %w", err)
+	if isDuplicateEntry(err) {
+		return ErrDuplicateUser
 	}
-	return nil
+	return err
 }
 
 // GetPasswordHash 查询用户密码哈希；用户不存在时返回 sql.ErrNoRows

@@ -2,13 +2,15 @@ package app
 
 import (
 	"context"
+	"errors"
 	"fmt"
-	"log"
+	"log/slog"
 	"path/filepath"
 	"strings"
 
 	"interview-agent/internal/cli"
 	"interview-agent/internal/config"
+	"interview-agent/internal/console"
 	"interview-agent/internal/loader"
 	"interview-agent/internal/rag"
 )
@@ -16,7 +18,7 @@ import (
 func loadData(ctx context.Context, args []string) error {
 	cfg, err := config.Load()
 	if err != nil {
-		return fmt.Errorf("加载配置失败: %w", err)
+		return err
 	}
 	store, err := config.NewMilvusStore(ctx, cfg, onlineTopK)
 	if err != nil {
@@ -29,31 +31,31 @@ func loadData(ctx context.Context, args []string) error {
 		if !strings.EqualFold(filepath.Ext(path), ".json") {
 			return loadUnstructuredQuestions(ctx, cfg, store, path)
 		}
-		fmt.Printf("正在加载 JSON 题库: %s ...\n", path)
+		slog.Info("正在加载 JSON 题库", "component", "load_data", "file", path)
 		if err := store.LoadQuestionsFromFile(ctx, cli.UserID, path); err != nil {
-			return fmt.Errorf("加载失败: %w", err)
+			return err
 		}
-		fmt.Println("加载完成！")
+		console.Stdout.Info("加载完成！\n")
 		return nil
 	}
 
 	files, err := filepath.Glob("data/questions/*.json")
 	if err != nil || len(files) == 0 {
-		return fmt.Errorf("未找到题库文件，请确认 data/questions/ 目录下有 .json 文件")
+		return errors.New("未找到题库文件，请确认 data/questions/ 目录下有 .json 文件")
 	}
 	loaded := 0
 	for _, path := range files {
 		if err := store.LoadQuestionsFromFile(ctx, cli.UserID, path); err != nil {
-			log.Printf("加载 %s 失败: %v", path, err)
+			slog.Warn("题库加载失败，跳过文件", "component", "load_data", "file", path, "error", err)
 			continue
 		}
-		fmt.Printf("  ✓ %s 加载完成\n", path)
+		slog.Info("已加载题库文件", "component", "load_data", "file", path)
 		loaded++
 	}
 	if loaded == 0 {
-		return fmt.Errorf("所有题库文件均加载失败")
+		return errors.New("所有题库文件均加载失败")
 	}
-	fmt.Printf("\n题库加载完成！成功加载 %d 个文件\n", loaded)
+	console.Stdout.Info(fmt.Sprintf("\n题库加载完成！成功加载 %d 个文件\n", loaded))
 	return nil
 }
 
@@ -62,42 +64,40 @@ func loadUnstructuredQuestions(ctx context.Context, cfg *config.Config, milvusSt
 	// 1. 提取文件文本
 	rawText, err := loader.LoadFile(filePath)
 	if err != nil {
-		return fmt.Errorf("文件读取失败: %w", err)
+		return err
 	}
-	fmt.Printf("文件内容已提取，长度: %d 字符\n", len(rawText))
+	slog.Debug("已提取文件内容", "component", "load_data", "file", filePath, "bytes", len(rawText))
 
 	// 2. 初始化 ChatModel 用于 LLM 解析
 	chatModel, err := config.NewChatModel(ctx, cfg)
 	if err != nil {
-		return fmt.Errorf("创建 ChatModel 失败: %w", err)
+		return err
 	}
 
 	// 3. LLM 解析
-	fmt.Println("正在用 LLM 提取结构化题目...")
+	slog.Info("正在用 LLM 提取结构化题目", "component", "load_data", "file", filePath)
 	result, err := loader.ParseQuestionBank(ctx, chatModel, rawText)
 	if err != nil {
-		return fmt.Errorf("LLM 解析失败: %w", err)
+		return err
 	}
 
 	// 4. 输出解析结果
-	fmt.Printf("\n题库解析完成：\n")
-	fmt.Printf("  - 识别题目：%d 道\n", result.Total)
-	fmt.Printf("  - 成功校验：%d 道\n", result.Success)
-	fmt.Printf("  - 校验失败：%d 道\n", result.Failed)
+	console.Stdout.Info(fmt.Sprintf("\n题库解析完成：\n  - 识别题目：%d 道\n  - 成功校验：%d 道\n  - 校验失败：%d 道\n",
+		result.Total, result.Success, result.Failed))
 	for _, e := range result.Errors {
-		fmt.Printf("    #%d: %s\n", e.Index, e.Reason)
+		slog.Warn("题目校验失败", "component", "load_data", "index", e.Index, "reason", e.Reason)
 	}
 
 	if result.Success == 0 {
-		fmt.Println("\n无有效题目，退出。")
+		console.Stdout.Info("\n无有效题目，退出。\n")
 		return nil
 	}
 
 	// 5. 写入 Milvus
-	fmt.Printf("\n正在写入 Milvus（%d 道题）...\n", result.Success)
+	slog.Info("正在写入 Milvus", "component", "load_data", "questions", result.Success)
 	if err := milvusStore.LoadParsedQuestions(ctx, cli.UserID, "cli_import", result.Questions); err != nil {
-		return fmt.Errorf("写入 Milvus 失败: %w", err)
+		return err
 	}
-	fmt.Printf("题库导入完成！成功录入 %d 道题目\n", result.Success)
+	console.Stdout.Info(fmt.Sprintf("题库导入完成！成功录入 %d 道题目\n", result.Success))
 	return nil
 }

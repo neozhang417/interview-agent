@@ -2,8 +2,8 @@ package eval
 
 import (
 	"encoding/json"
-	"fmt"
-	"log"
+	"errors"
+	"log/slog"
 	"os"
 
 	"github.com/cloudwego/eino/schema"
@@ -29,14 +29,14 @@ type manifestEntry struct {
 func readManifest(path string) ([]manifestEntry, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
-		return nil, fmt.Errorf("读取 manifest 失败，请先运行 eval --prepare: %w", err)
+		return nil, err
 	}
 	var entries []manifestEntry
 	if err := json.Unmarshal(data, &entries); err != nil {
-		return nil, fmt.Errorf("解析 manifest 失败: %w", err)
+		return nil, err
 	}
 	if len(entries) == 0 {
-		return nil, fmt.Errorf("manifest 为空，请先运行 eval --prepare")
+		return nil, errors.New("manifest 为空，请先运行 eval --prepare")
 	}
 	return entries, nil
 }
@@ -61,6 +61,6 @@ func loadBM25FromManifest(bm25Manager *rag.BM25Manager, manifestPath string) err
 	}
 
 	bm25Manager.ReplaceDocuments(evalUserID, docs)
-	log.Printf("[BM25] 从 manifest 加载完成: %d 篇文档 (userID=%s)", len(docs), evalUserID)
+	slog.Info("BM25 已加载题库清单", "component", "bm25", "documents", len(docs), "user_id", evalUserID)
 	return nil
 }

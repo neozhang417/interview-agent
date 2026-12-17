@@ -2,11 +2,9 @@
 package config
 
 import (
-	"fmt"
+	"errors"
 	"os"
 	"strconv"
-
-	"github.com/joho/godotenv"
 )
 
 // Config 全局配置
@@ -63,14 +61,11 @@ type MySQLConfig struct {
 	DSN string
 }
 
-// Load 从环境变量加载配置（自动尝试读取 .env 文件）
+// Load 从环境变量加载业务配置。
 func Load() (*Config, error) {
-	// 尝试加载 .env 文件，不存在也不报错
-	_ = godotenv.Load()
-
 	apiKey := os.Getenv("DASHSCOPE_API_KEY")
 	if apiKey == "" {
-		return nil, fmt.Errorf("config: DASHSCOPE_API_KEY is required")
+		return nil, errors.New("config: DASHSCOPE_API_KEY is required")
 	}
 
 	redisDB := 0
@@ -78,7 +73,7 @@ func Load() (*Config, error) {
 		var err error
 		redisDB, err = strconv.Atoi(v)
 		if err != nil {
-			return nil, fmt.Errorf("config: invalid REDIS_DB: %w", err)
+			return nil, err
 		}
 	}
 

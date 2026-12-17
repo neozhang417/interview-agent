@@ -1,6 +1,7 @@
 package loader
 
 import (
+	"errors"
 	"fmt"
 	"strings"
 
@@ -11,7 +12,7 @@ import (
 func loadDOCX(path string) (string, error) {
 	r, err := docx.ReadDocxFile(path)
 	if err != nil {
-		return "", fmt.Errorf("loader: 打开 DOCX 失败: %w", err)
+		return "", err
 	}
 	defer r.Close()
 
@@ -21,7 +22,7 @@ func loadDOCX(path string) (string, error) {
 	// docx 库返回的内容可能含 XML 标签残留，做基本清理
 	content = strings.TrimSpace(content)
 	if content == "" {
-		return "", fmt.Errorf("loader: DOCX 内容为空: %s", path)
+		return "", errors.New(fmt.Sprintf("loader: DOCX 内容为空: %s", path))
 	}
 
 	return content, nil

@@ -3,12 +3,12 @@ package skill
 import (
 	"context"
 	"fmt"
-	"interview-agent/common"
 	"strings"
 
 	"github.com/cloudwego/eino/components/model"
 	"github.com/cloudwego/eino/schema"
 
+	"interview-agent/common"
 	"interview-agent/internal/rag"
 )
 
@@ -90,7 +90,7 @@ func (t *TechCompareSkill) handleStart(ctx context.Context, input string, existi
 
 	resp, err := t.chatModel.Generate(ctx, []*schema.Message{schema.UserMessage(prompt)})
 	if err != nil {
-		return nil, fmt.Errorf("tech_compare: 生成对比失败: %w", err)
+		return nil, err
 	}
 
 	state.Data["phase"] = "advising"

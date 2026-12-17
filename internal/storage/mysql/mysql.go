@@ -4,8 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
-	"fmt"
-	"log"
+	"log/slog"
 	"time"
 
 	"github.com/bytedance/sonic"
@@ -23,7 +22,7 @@ type MySQLStore struct {
 func NewMySQLStore(dsn string) (*MySQLStore, error) {
 	db, err := sql.Open("mysql", dsn)
 	if err != nil {
-		return nil, fmt.Errorf("mysql: open: %w", err)
+		return nil, err
 	}
 
 	db.SetMaxOpenConns(10)
@@ -33,16 +32,16 @@ func NewMySQLStore(dsn string) (*MySQLStore, error) {
 	// 验证连接
 	if err := db.Ping(); err != nil {
 		_ = db.Close()
-		return nil, fmt.Errorf("mysql: ping: %w", err)
+		return nil, err
 	}
-	log.Printf("[MySQL] 已连接")
+	slog.Info("已连接 MySQL", "component", "mysql")
 
 	store := &MySQLStore{db: db}
 	if err := store.migrate(); err != nil {
 		_ = db.Close()
-		return nil, fmt.Errorf("mysql: migrate: %w", err)
+		return nil, err
 	}
-	log.Printf("[MySQL] 表结构就绪")
+	slog.Info("MySQL 表结构就绪", "component", "mysql")
 
 	return store, nil
 }
@@ -85,7 +84,7 @@ func (s *MySQLStore) migrate() error {
 
 	for _, q := range queries {
 		if _, err := s.db.Exec(q); err != nil {
-			return fmt.Errorf("exec migration: %w", err)
+			return err
 		}
 	}
 	return nil
@@ -110,10 +109,7 @@ func (s *MySQLStore) SaveProfile(ctx context.Context, profile *entity.UserProfil
 			updated_at = NOW()`
 
 	_, err := s.db.ExecContext(ctx, query, profile.UserID, profile.Name, skillJSON, weakJSON)
-	if err != nil {
-		return fmt.Errorf("mysql: save profile: %w", err)
-	}
-	return nil
+	return err
 }
 
 // LoadProfile 从 MySQL 加载用户画像
@@ -133,7 +129,7 @@ func (s *MySQLStore) LoadProfile(ctx context.Context, userID string) (*entity.Us
 		return nil, nil
 	}
 	if err != nil {
-		return nil, fmt.Errorf("mysql: load profile: %w", err)
+		return nil, err
 	}
 
 	if len(skillRaw) > 0 {
@@ -176,10 +172,7 @@ func (s *MySQLStore) SaveInterviewRecord(ctx context.Context, userID string, rec
 			review_plan_json = VALUES(review_plan_json)`
 
 	_, err := s.db.ExecContext(ctx, query, userID, record.SessionID, record.Position, record.OverallScore, reportJSON, reviewPlanJSON)
-	if err != nil {
-		return fmt.Errorf("mysql: save interview record: %w", err)
-	}
-	return nil
+	return err
 }
 
 // SaveSession 保存会话数据到 MySQL（实现 Store 接口）
@@ -189,10 +182,7 @@ func (s *MySQLStore) SaveSession(ctx context.Context, sessionID string, data []b
 		ON DUPLICATE KEY UPDATE session_data = VALUES(session_data), updated_at = NOW()`
 
 	_, err := s.db.ExecContext(ctx, query, sessionID, string(data))
-	if err != nil {
-		return fmt.Errorf("mysql: save session: %w", err)
-	}
-	return nil
+	return err
 }
 
 // LoadSession 从 MySQL 加载会话数据（实现 Store 接口）
@@ -205,7 +195,7 @@ func (s *MySQLStore) LoadSession(ctx context.Context, sessionID string) ([]byte,
 		return nil, nil
 	}
 	if err != nil {
-		return nil, fmt.Errorf("mysql: load session: %w", err)
+		return nil, err
 	}
 	return []byte(data), nil
 }

@@ -3,6 +3,7 @@ package cli
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"strings"
 	"unicode/utf8"
 
@@ -11,11 +12,11 @@ import (
 )
 
 func (t *Terminal) Interview(ctx context.Context) error {
-	fmt.Fprintln(t.out, "\n所有基础设施就绪，可以开始面试！")
+	t.out.Info("\n所有基础设施就绪，可以开始面试！\n")
 	if err := t.runInterview(ctx, ""); err != nil {
 		return err
 	}
-	fmt.Fprintln(t.out, "\n感谢使用 InterviewAgent，祝面试顺利！")
+	t.out.Info("\n感谢使用 InterviewAgent，祝面试顺利！\n")
 	return nil
 }
 
@@ -32,43 +33,40 @@ func (t *Terminal) runInterview(ctx context.Context, url string) error {
 		return err
 	}
 	if strings.TrimSpace(jd) == "" {
-		fmt.Fprintln(t.out, "JD 内容为空，取消面试。")
+		t.out.Info("JD 内容为空，取消面试。\n")
 		return nil
 	}
-	fmt.Fprintf(t.out, "[JD] 已加载，长度: %d 字符\n", utf8.RuneCountInString(jd))
+	slog.InfoContext(ctx, "JD 已加载", "component", "cli", "characters", utf8.RuneCountInString(jd))
 
 	resume, err := t.readDocument(ctx, "简历", false)
 	if err != nil {
 		return err
 	}
 	if strings.TrimSpace(resume) == "" {
-		fmt.Fprintln(t.out, "简历内容为空，取消面试。")
+		t.out.Info("简历内容为空，取消面试。\n")
 		return nil
 	}
-	fmt.Fprintf(t.out, "[简历] 已加载，长度: %d 字符\n", utf8.RuneCountInString(resume))
-	fmt.Fprintln(t.out, "\n面试准备中，请稍候...")
+	slog.InfoContext(ctx, "简历已加载", "component", "cli", "characters", utf8.RuneCountInString(resume))
+	t.out.Info("\n面试准备中，请稍候...\n")
 
 	orchestrator := graph.NewOrchestrator(&t.deps)
-	if _, err := orchestrator.RunInterview(ctx, jd, resume, UserID, t.callbacks()); err != nil {
-		return fmt.Errorf("面试流程出错: %w", err)
-	}
-	return nil
+	_, err = orchestrator.RunInterview(ctx, jd, resume, UserID, t.callbacks())
+	return err
 }
 
 func (t *Terminal) callbacks() *graph.InterviewCallbacks {
 	printSection := func(content string) {
-		fmt.Fprintln(t.out, "\n"+strings.Repeat("=", 60))
-		fmt.Fprintln(t.out, content)
+		t.out.Info("\n" + strings.Repeat("=", 60) + "\n" + content + "\n")
 	}
 	return &graph.InterviewCallbacks{
 		OnStageChange: func(stage, msg string) {
-			fmt.Fprintf(t.out, "\n[%s] %s\n", stage, msg)
+			slog.Info(msg, "component", "cli", "stage", stage)
 		},
 		OnQuestion: func(n int, content string) {
-			fmt.Fprintf(t.out, "\n%s\n面试官（第 %d 题）：\n\n%s\n\n", strings.Repeat("-", 40), n, content)
+			t.out.Info(fmt.Sprintf("\n%s\n面试官（第 %d 题）：\n\n%s\n\n", strings.Repeat("-", 40), n, content))
 		},
 		OnScore: func(score *agent.AnswerScore) {
-			fmt.Fprintf(t.out, "\n[评分: %.0f/100] %s\n", score.Score, score.Feedback)
+			t.out.Info(fmt.Sprintf("\n[评分: %.0f/100] %s\n", score.Score, score.Feedback))
 		},
 		OnReport:      printSection,
 		OnReviewPlan:  printSection,

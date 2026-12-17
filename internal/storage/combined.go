@@ -2,7 +2,7 @@ package storage
 
 import (
 	"context"
-	"log"
+	"log/slog"
 	"time"
 
 	"interview-agent/internal/entity"
@@ -27,7 +27,7 @@ func (s *CombinedStore) SaveProfile(ctx context.Context, profile *entity.UserPro
 	}
 	// 写 Redis（缓存，失败不影响主流程）
 	if err := s.cache.SaveProfile(ctx, profile); err != nil {
-		log.Printf("[CombinedStore] 缓存写入 profile 失败（不影响主流程）: %v", err)
+		slog.Warn("用户画像写入缓存失败", "component", "storage", "error", err)
 	}
 	return nil
 }
@@ -51,7 +51,7 @@ func (s *CombinedStore) LoadProfile(ctx context.Context, userID string) (*entity
 
 	// 回填 Redis
 	if err := s.cache.SaveProfile(ctx, profile); err != nil {
-		log.Printf("[CombinedStore] 缓存回填 profile 失败: %v", err)
+		slog.Warn("用户画像回填缓存失败", "component", "storage", "error", err)
 	}
 
 	return profile, nil
@@ -63,7 +63,7 @@ func (s *CombinedStore) SaveSession(ctx context.Context, sessionID string, data 
 		return err
 	}
 	if err := s.cache.SaveSession(ctx, sessionID, data, ttl); err != nil {
-		log.Printf("[CombinedStore] 缓存写入 session 失败: %v", err)
+		slog.Warn("会话写入缓存失败", "component", "storage", "error", err)
 	}
 	return nil
 }

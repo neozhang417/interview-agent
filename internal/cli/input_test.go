@@ -53,3 +53,20 @@ func TestOversizedLineIsReported(t *testing.T) {
 		t.Fatalf("expected input error, got %v", err)
 	}
 }
+
+func TestTerminalPreservesPromptAndMultilineContent(t *testing.T) {
+	var out bytes.Buffer
+	term := New(strings.NewReader(""), &out, graph.OrchestratorConfig{})
+	if err := term.Chat(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasSuffix(out.String(), "\n你: ") {
+		t.Fatalf("expected inline prompt, got %q", out.String())
+	}
+	out.Reset()
+	term.callbacks().OnReport("报告\n第二行")
+	want := "\n" + strings.Repeat("=", 60) + "\n报告\n第二行\n"
+	if out.String() != want {
+		t.Fatalf("report = %q, want %q", out.String(), want)
+	}
+}

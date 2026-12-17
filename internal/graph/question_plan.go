@@ -3,7 +3,7 @@ package graph
 import (
 	"context"
 	"fmt"
-	"log"
+	"log/slog"
 	"strings"
 
 	"github.com/cloudwego/eino/schema"
@@ -40,9 +40,9 @@ func (o *Orchestrator) nodeQuestionPlan(ctx context.Context, ic *interviewCtx) e
 
 	dirPlan, err := o.questionPlanner.PlanDirections(ctx, jdAnalysis, matchResult, weakPointsContext)
 	if err != nil {
-		return fmt.Errorf("orchestrator: plan directions: %w", err)
+		return err
 	}
-	log.Printf("[Plan] Phase 1 完成，规划了 %d 个出题方向", len(dirPlan.Directions))
+	slog.Info("出题方向规划完成", "component", "question_plan", "directions", len(dirPlan.Directions))
 
 	// ===== 阶段 3 Phase 2：按方向检索题库 + 组装题目 =====
 	hasRAG := o.milvusStore != nil || o.bm25Manager != nil
@@ -63,7 +63,8 @@ func (o *Orchestrator) nodeQuestionPlan(ctx context.Context, ic *interviewCtx) e
 			if query == "" {
 				query = dir.Topic
 			}
-			log.Printf("[RAG] 方向 %d 检索: query=%s", i+1, query)
+			logger := slog.With("component", "rag", "direction", i+1)
+			logger.Debug("开始检索题库")
 
 			var docs []*schema.Document
 			seen := make(map[string]bool)
@@ -71,7 +72,7 @@ func (o *Orchestrator) nodeQuestionPlan(ctx context.Context, ic *interviewCtx) e
 			if o.milvusStore != nil {
 				milvusDocs, mErr := o.milvusStore.RetrieveByUser(ctx, userID, query)
 				if mErr != nil {
-					log.Printf("[RAG] Milvus 检索失败（方向%d）: %v", i+1, mErr)
+					logger.Warn("Milvus 检索失败", "error", mErr)
 				} else {
 					for _, doc := range milvusDocs {
 						if !seen[doc.ID] {
@@ -84,7 +85,7 @@ func (o *Orchestrator) nodeQuestionPlan(ctx context.Context, ic *interviewCtx) e
 			if o.bm25Manager != nil {
 				bm25Docs, bErr := o.bm25Manager.Retrieve(ctx, userID, query)
 				if bErr != nil {
-					log.Printf("[RAG] BM25 检索失败（方向%d）: %v", i+1, bErr)
+					logger.Warn("BM25 检索失败", "error", bErr)
 				} else {
 					for _, doc := range bm25Docs {
 						if !seen[doc.ID] {
@@ -102,7 +103,7 @@ func (o *Orchestrator) nodeQuestionPlan(ctx context.Context, ic *interviewCtx) e
 					reranked = docs
 				}
 				topDoc := reranked[0]
-				log.Printf("[RAG] 方向 %d 匹配到题库原题 [%s]: %s", i+1, topDoc.ID, topDoc.Content)
+				logger.Debug("匹配到题库原题", "document_id", topDoc.ID)
 
 				// 直接用题库原题构建题目，不经过 LLM
 				questionContent := topDoc.Content
@@ -127,7 +128,7 @@ func (o *Orchestrator) nodeQuestionPlan(ctx context.Context, ic *interviewCtx) e
 				})
 				matchedCount++
 			} else {
-				log.Printf("[RAG] 方向 %d 无匹配题目，交给 LLM", i+1)
+				logger.Debug("题库无匹配，交给 LLM 出题")
 				unmatchedDirs = append(unmatchedDirs, dir)
 			}
 		}
@@ -145,7 +146,7 @@ func (o *Orchestrator) nodeQuestionPlan(ctx context.Context, ic *interviewCtx) e
 		emptyDocs := make([]string, len(unmatchedDirs)) // 全部无匹配
 		assembled, aErr := o.questionPlanner.AssembleQuestions(ctx, jdAnalysis, matchResult, unmatchedPlan, emptyDocs)
 		if aErr != nil {
-			return fmt.Errorf("orchestrator: assemble questions: %w", aErr)
+			return aErr
 		}
 		llmQuestions = assembled.Questions
 	}
@@ -181,19 +182,6 @@ func (o *Orchestrator) nodeQuestionPlan(ctx context.Context, ic *interviewCtx) e
 	ic.cb.OnStageChange("question_plan_done", fmt.Sprintf("出题计划完成，共 %d 道题（基础%d/经历%d/设计%d）",
 		plan.TotalQuestions, basicCount, expCount, designCount))
 	return nil
-}
-
-// formatRAGDocs 格式化 RAG 召回的文档作为出题参考
-func formatRAGDocs(docs []*schema.Document) string {
-	var sb strings.Builder
-	for i, doc := range docs {
-		docID := doc.ID
-		if docID == "" {
-			docID = fmt.Sprintf("rag_%d", i+1)
-		}
-		sb.WriteString(fmt.Sprintf("### 题库原题 [%s]\n%s\n\n", docID, doc.Content))
-	}
-	return sb.String()
 }
 
 // collectJDSkills 收集 JD 中的所有技能关键词（小写）

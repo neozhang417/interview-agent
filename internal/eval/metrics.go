@@ -3,8 +3,8 @@ package eval
 import (
 	"context"
 	"encoding/json"
-	"fmt"
-	"log"
+	"errors"
+	"log/slog"
 	"math"
 	"os"
 	"sort"
@@ -29,11 +29,11 @@ type RunEvaluationConfig struct {
 func LoadEvalDataset(filePath string) ([]EvalSample, error) {
 	data, err := os.ReadFile(filePath)
 	if err != nil {
-		return nil, fmt.Errorf("eval: read dataset %s: %w", filePath, err)
+		return nil, err
 	}
 	var samples []EvalSample
 	if err := json.Unmarshal(data, &samples); err != nil {
-		return nil, fmt.Errorf("eval: parse dataset: %w", err)
+		return nil, err
 	}
 	return samples, nil
 }
@@ -46,17 +46,17 @@ func LoadEvalDataset(filePath string) ([]EvalSample, error) {
 //  3. 汇总成 EvalReport，附带按 topic / difficulty 分组指标与异常样本列表
 func RunEvaluation(ctx context.Context, cfg *RunEvaluationConfig) (*EvalReport, error) {
 	if len(cfg.Dataset) == 0 {
-		return nil, fmt.Errorf("eval: dataset is empty")
+		return nil, errors.New("eval: dataset is empty")
 	}
 	start := time.Now()
 	results := make([]SampleResult, 0, len(cfg.Dataset))
 
 	for i, sample := range cfg.Dataset {
-		log.Printf("[Eval] (%d/%d) sample=%s query=%q", i+1, len(cfg.Dataset), sample.ID, sample.Query)
+		slog.Debug("正在评估样本", "component", "eval", "sample_id", sample.ID, "index", i+1, "total", len(cfg.Dataset))
 
 		retrievedDocs, err := retrieveForEval(ctx, cfg, sample.Query)
 		if err != nil {
-			log.Printf("[Eval] sample %s retrieve failed: %v", sample.ID, err)
+			slog.Warn("评估样本检索失败", "component", "eval", "sample_id", sample.ID, "error", err)
 			continue
 		}
 		retrievedIDs := docsToIDs(retrievedDocs)
@@ -94,7 +94,7 @@ func retrieveForEval(ctx context.Context, cfg *RunEvaluationConfig, query string
 	if cfg.MilvusStore != nil {
 		milvusDocs, err := cfg.MilvusStore.RetrieveByUser(ctx, cfg.UserID, query)
 		if err != nil {
-			log.Printf("[Eval] Milvus retrieve err: %v", err)
+			slog.Warn("Milvus 检索失败", "component", "eval", "error", err)
 		}
 		for _, d := range milvusDocs {
 			if !seen[d.ID] {
@@ -106,7 +106,7 @@ func retrieveForEval(ctx context.Context, cfg *RunEvaluationConfig, query string
 	if cfg.BM25Manager != nil {
 		bm25Docs, err := cfg.BM25Manager.Retrieve(ctx, cfg.UserID, query)
 		if err != nil {
-			log.Printf("[Eval] BM25 retrieve err: %v", err)
+			slog.Warn("BM25 检索失败", "component", "eval", "error", err)
 		}
 		for _, d := range bm25Docs {
 			if !seen[d.ID] {

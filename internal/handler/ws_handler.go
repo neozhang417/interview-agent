@@ -3,7 +3,7 @@ package handler
 import (
 	"context"
 	"encoding/json"
-	"log"
+	"log/slog"
 	"strings"
 	"sync"
 	"time"
@@ -74,7 +74,9 @@ func (ws *WSSession) Run(parent context.Context) {
 	for {
 		_, rawMsg, err := ws.conn.ReadMessage()
 		if err != nil {
-			log.Printf("[WebSocket] 读取失败: %v", err)
+			if ctx.Err() == nil && !websocket.IsCloseError(err, websocket.CloseNormalClosure, websocket.CloseGoingAway) {
+				slog.Warn("WebSocket 读取失败", "component", "websocket", "user_id", ws.userID, "error", err)
+			}
 			return
 		}
 

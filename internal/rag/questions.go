@@ -3,7 +3,6 @@ package rag
 import (
 	"context"
 	"encoding/json"
-	"fmt"
 	"os"
 
 	"github.com/cloudwego/eino/schema"
@@ -44,12 +43,12 @@ func (s *MilvusStore) LoadParsedQuestions(ctx context.Context, userID, sourceFil
 func (s *MilvusStore) LoadQuestionsFromFile(ctx context.Context, userID, filePath string) error {
 	data, err := os.ReadFile(filePath)
 	if err != nil {
-		return fmt.Errorf("milvus: read file %s: %w", filePath, err)
+		return err
 	}
 
 	var questions []entity.BankQuestion
 	if err := json.Unmarshal(data, &questions); err != nil {
-		return fmt.Errorf("milvus: parse file %s: %w", filePath, err)
+		return err
 	}
 	return s.LoadParsedQuestions(ctx, userID, filePath, questions)
 }

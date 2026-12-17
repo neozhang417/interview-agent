@@ -3,8 +3,9 @@ package auth
 import (
 	"encoding/json"
 	"errors"
-	"interview-agent/common"
 	"net/http"
+
+	"interview-agent/common"
 )
 
 type authRequest struct {
@@ -44,9 +45,7 @@ func (h *Handler) HandleRegister(w http.ResponseWriter, r *http.Request) {
 	token, err := h.service.Register(r.Context(), req.Username, req.Password)
 	if err != nil {
 		code := http.StatusInternalServerError
-		if errors.Is(err, ErrUserExists) {
-			code = http.StatusBadRequest
-		} else if errors.Is(err, ErrInvalidInput) {
+		if errors.Is(err, ErrUserExists) || errors.Is(err, ErrUsernameLength) || errors.Is(err, ErrPasswordLength) {
 			code = http.StatusBadRequest
 		}
 		common.WriteJSON(w, code, authResponse{Error: err.Error()})

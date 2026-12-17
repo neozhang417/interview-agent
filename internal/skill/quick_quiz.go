@@ -3,8 +3,8 @@ package skill
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
-	"interview-agent/common"
 	"regexp"
 	"strconv"
 	"strings"
@@ -12,6 +12,7 @@ import (
 	"github.com/cloudwego/eino/components/model"
 	"github.com/cloudwego/eino/schema"
 
+	"interview-agent/common"
 	"interview-agent/internal/rag"
 )
 
@@ -99,14 +100,14 @@ func (q *QuickQuizSkill) handleStart(ctx context.Context, input string, existing
 	if len(questions) < count {
 		extra, genErr := q.generateQuestions(ctx, topic, count-len(questions))
 		if genErr != nil && len(questions) == 0 {
-			return nil, fmt.Errorf("quick_quiz: 获取题目失败: %w", genErr)
+			return nil, genErr
 		}
 		questions = append(questions, extra...)
 	}
 
 	// 题库和 LLM 都没能提供题目时直接报错，避免后续 questions[0] 越界 panic
 	if len(questions) == 0 {
-		return nil, fmt.Errorf("quick_quiz: 没有获取到可用题目")
+		return nil, errors.New("quick_quiz: 没有获取到可用题目")
 	}
 
 	state.Data["phase"] = "answering"
@@ -361,7 +362,7 @@ func (q *QuickQuizSkill) generateQuestions(ctx context.Context, topic string, co
 	jsonStr := common.ExtractJSON(resp.Content)
 	var results []quizQuestion
 	if err := json.Unmarshal([]byte(jsonStr), &results); err != nil {
-		return nil, fmt.Errorf("parse generated questions: %w", err)
+		return nil, err
 	}
 	return results, nil
 }
@@ -400,7 +401,7 @@ func (q *QuickQuizSkill) scoreAnswer(ctx context.Context, question, answer, refe
 	}
 	jsonStr := common.ExtractJSON(resp.Content)
 	if err := json.Unmarshal([]byte(jsonStr), &result); err != nil {
-		return 0, "", nil, nil, fmt.Errorf("parse score: %w", err)
+		return 0, "", nil, nil, err
 	}
 	return result.Score, result.Feedback, result.KeyPointsHit, result.KeyPointsMissed, nil
 }

@@ -3,11 +3,13 @@ package eval
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"time"
 
 	"interview-agent/internal/config"
+	"interview-agent/internal/console"
 	"interview-agent/internal/rag"
 )
 
@@ -18,14 +20,15 @@ func execute(ctx context.Context, datasetPath, outDir, note string, skipRerank b
 	// 加载评估数据集
 	samples, err := LoadEvalDataset(datasetPath)
 	if err != nil {
-		return fmt.Errorf("加载数据集失败: %w", err)
+		return err
 	}
-	fmt.Printf("[Eval] 数据集加载完成: %s (样本数: %d)\n", datasetPath, len(samples))
+	logger := slog.With("component", "eval")
+	logger.Info("数据集加载完成", "file", datasetPath, "samples", len(samples))
 
 	// 加载配置和检索索引
 	cfg, err := config.Load()
 	if err != nil {
-		return fmt.Errorf("加载配置失败: %w", err)
+		return err
 	}
 
 	bm25Manager := rag.NewBM25Manager(evalTopK)
@@ -46,18 +49,18 @@ func execute(ctx context.Context, datasetPath, outDir, note string, skipRerank b
 		case "cross-encoder":
 			reranker = rag.NewCrossEncoderReranker(cfg.LLM.APIKey, cfg.LLM.RerankModel, evalTopK)
 			rerankerType = "cross-encoder"
-			fmt.Printf("[Eval] Reranker (cross-encoder) 就绪: %s\n", cfg.LLM.RerankModel)
+			logger.Info("重排器就绪", "type", rerankerType, "model", cfg.LLM.RerankModel)
 		default:
 			chatModel, err := config.NewChatModel(ctx, cfg)
 			if err != nil {
-				return fmt.Errorf("创建 ChatModel 失败: %w", err)
+				return err
 			}
 			reranker = rag.NewReranker(chatModel, evalTopK)
 			rerankerType = "llm"
-			fmt.Printf("[Eval] Reranker (LLM) 就绪: %s\n", cfg.LLM.Model)
+			logger.Info("重排器就绪", "type", rerankerType, "model", cfg.LLM.Model)
 		}
 	} else {
-		fmt.Println("[Eval] 已跳过 Reranker")
+		logger.Info("已跳过重排")
 	}
 
 	// 构造 RAGConfig 快照
@@ -74,7 +77,7 @@ func execute(ctx context.Context, datasetPath, outDir, note string, skipRerank b
 	}
 
 	// 跑评估
-	fmt.Println("[Eval] 开始评估...")
+	logger.Info("开始评估")
 	report, err := RunEvaluation(ctx, &RunEvaluationConfig{
 		Dataset:     samples,
 		UserID:      evalUserID,
@@ -84,34 +87,35 @@ func execute(ctx context.Context, datasetPath, outDir, note string, skipRerank b
 		RAGConfig:   ragCfg,
 	})
 	if err != nil {
-		return fmt.Errorf("评估失败: %w", err)
+		return err
 	}
 	report.DatasetPath = datasetPath
 
 	// 输出报告（JSON + Markdown）
 	if err := os.MkdirAll(outDir, 0755); err != nil {
-		return fmt.Errorf("创建输出目录失败: %w", err)
+		return err
 	}
 	timestamp := time.Now().Format("20060102_150405")
 	jsonPath := filepath.Join(outDir, fmt.Sprintf("eval_report_%s.json", timestamp))
 	mdPath := filepath.Join(outDir, fmt.Sprintf("eval_report_%s.md", timestamp))
 
 	if err := SaveReportJSON(report, jsonPath); err != nil {
-		return fmt.Errorf("保存 JSON 报告失败: %w", err)
+		return err
 	}
 	if err := SaveReportMarkdown(report, mdPath); err != nil {
-		return fmt.Errorf("保存 Markdown 报告失败: %w", err)
+		return err
 	}
 
-	fmt.Println()
-	fmt.Println("======== 评估完成 ========")
-	fmt.Printf("样本数:     %d\n", report.SampleCount)
-	fmt.Printf("耗时:       %s\n", report.Duration)
-	fmt.Printf("Recall@10:  %.4f\n", report.Overall.RecallAt10)
-	fmt.Printf("Recall@20:  %.4f\n", report.Overall.RecallAt20)
-	fmt.Printf("MRR:        %.4f\n", report.Overall.MRR)
-	fmt.Println()
-	fmt.Printf("JSON 报告:     %s\n", jsonPath)
-	fmt.Printf("Markdown 报告: %s\n", mdPath)
+	console.Stdout.Info(fmt.Sprintf(`
+======== 评估完成 ========
+样本数:     %d
+耗时:       %s
+Recall@10:  %.4f
+Recall@20:  %.4f
+MRR:        %.4f
+
+JSON 报告:     %s
+Markdown 报告: %s
+`, report.SampleCount, report.Duration, report.Overall.RecallAt10, report.Overall.RecallAt20, report.Overall.MRR, jsonPath, mdPath))
 	return nil
 }

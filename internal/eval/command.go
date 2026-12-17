@@ -5,6 +5,10 @@ import (
 	"context"
 	"errors"
 	"flag"
+	"io"
+	"strings"
+
+	"interview-agent/internal/console"
 )
 
 // evalUserID 评估专用 userID，和业务用户隔离
@@ -13,6 +17,8 @@ const evalUserID = "eval_user"
 // Run 先解析参数，生成数据集和查看帮助时无需连接模型或数据库。
 func Run(ctx context.Context, args []string) error {
 	fs := flag.NewFlagSet("eval", flag.ContinueOnError)
+	// 帮助写入标准输出，解析错误统一由入口记录，避免混入 JSON 日志。
+	fs.SetOutput(io.Discard)
 	prepare := fs.Bool("prepare", false, "准备评估环境：解析 MD 题库写入 Milvus/BM25，导出 manifest.json")
 	genDataset := fs.Bool("gen-dataset", false, "基于 manifest 自动生成评估数据集（需先运行 --prepare）")
 	datasetPath := fs.String("dataset", "data/eval/dataset_v1.json", "评估数据集路径")
@@ -23,6 +29,10 @@ func Run(ctx context.Context, args []string) error {
 	manifestPath := fs.String("manifest", "data/eval/manifest.json", "manifest 输出/读取路径")
 	sampleCount := fs.Int("sample-count", 50, "自动生成数据集的样本数量（仅 --gen-dataset 使用）")
 	if err := fs.Parse(args); err != nil {
+		var usage strings.Builder
+		fs.SetOutput(&usage)
+		fs.Usage()
+		console.Stdout.Info(usage.String())
 		if errors.Is(err, flag.ErrHelp) {
 			return nil
 		}

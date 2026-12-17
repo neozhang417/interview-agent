@@ -5,7 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"log"
+	"log/slog"
 	"sync"
 	"time"
 
@@ -37,7 +37,7 @@ func NewGitHubSearcher(token string) (*GitHubSearcher, error) {
 		"@modelcontextprotocol/server-github",
 	)
 	if err != nil {
-		return nil, fmt.Errorf("mcp/github: 启动 GitHub MCP Server 失败: %w", err)
+		return nil, err
 	}
 
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
@@ -53,10 +53,10 @@ func NewGitHubSearcher(token string) (*GitHubSearcher, error) {
 	_, err = cli.Initialize(ctx, initReq)
 	if err != nil {
 		_ = cli.Close()
-		return nil, fmt.Errorf("mcp/github: MCP 初始化失败: %w", err)
+		return nil, err
 	}
 
-	log.Println("[MCP] GitHub Searcher 就绪")
+	slog.Info("GitHub 搜索就绪", "component", "mcp")
 	return &GitHubSearcher{client: cli}, nil
 }
 
@@ -76,7 +76,7 @@ func (gs *GitHubSearcher) SearchRepos(ctx context.Context, query string, limit i
 
 	result, err := gs.client.CallTool(ctx, req)
 	if err != nil {
-		return nil, fmt.Errorf("mcp/github: 搜索失败: %w", err)
+		return nil, err
 	}
 
 	// 解析返回的文本内容（GitHub MCP 返回 JSON 格式的搜索结果）
@@ -106,7 +106,7 @@ func (gs *GitHubSearcher) SearchRepos(ctx context.Context, query string, limit i
 				StargazersCount int    `json:"stargazers_count"`
 			}
 			if err2 := json.Unmarshal([]byte(tc.Text), &items); err2 != nil {
-				log.Printf("[MCP/GitHub] 解析搜索结果失败，原始内容: %s", tc.Text[:min(200, len(tc.Text))])
+				slog.Warn("GitHub 搜索结果解析失败", "component", "mcp", "error", err2)
 				continue
 			}
 			for _, item := range items {

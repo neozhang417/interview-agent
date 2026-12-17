@@ -38,7 +38,7 @@ func fileHashKey(userID, filename string) string {
 func (s *RedisStore) SaveProfile(ctx context.Context, profile *entity.UserProfile) error {
 	data, err := sonic.ConfigStd.Marshal(profile)
 	if err != nil {
-		return fmt.Errorf("redis_store: marshal profile: %w", err)
+		return err
 	}
 	return s.client.Set(ctx, profileKey(profile.UserID), data, 0).Err()
 }
@@ -50,12 +50,12 @@ func (s *RedisStore) LoadProfile(ctx context.Context, userID string) (*entity.Us
 		return nil, nil
 	}
 	if err != nil {
-		return nil, fmt.Errorf("redis_store: load profile: %w", err)
+		return nil, err
 	}
 
 	profile := &entity.UserProfile{}
 	if err := json.Unmarshal(data, profile); err != nil {
-		return nil, fmt.Errorf("redis_store: unmarshal profile: %w", err)
+		return nil, err
 	}
 	return profile, nil
 }
@@ -72,7 +72,7 @@ func (s *RedisStore) LoadSession(ctx context.Context, sessionID string) ([]byte,
 		return nil, nil
 	}
 	if err != nil {
-		return nil, fmt.Errorf("redis_store: load session: %w", err)
+		return nil, err
 	}
 	return data, nil
 }
@@ -84,7 +84,7 @@ func (s *RedisStore) GetFileHash(ctx context.Context, userID, filename string) (
 		return "", nil
 	}
 	if err != nil {
-		return "", fmt.Errorf("redis_store: get file hash: %w", err)
+		return "", err
 	}
 	return hash, nil
 }

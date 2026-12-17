@@ -5,7 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"log"
+	"log/slog"
 	"strings"
 	"time"
 
@@ -53,13 +53,13 @@ func (o *Orchestrator) nodeInterview(ctx context.Context, ic *interviewCtx) erro
 		asked++
 		state.CurrentQuestion = asked
 		state.CurrentDifficulty = difficulty
-		log.Printf("[难度调节] 第%d题 type=%s 抽取难度=%s (上一题后 连对%d/连错%d) 来源=%s",
-			asked, q.Type, difficulty, sched.consecRight, sched.consecWrong, q.Source)
+		slog.Debug("抽取面试题", "component", "interview", "question_num", asked, "type", q.Type, "difficulty", difficulty,
+			"consecutive_right", sched.consecRight, "consecutive_wrong", sched.consecWrong, "source", q.Source)
 
 		// 面试官提问（优先流式输出，失败时回退到一次性生成）
 		questionText, err := o.askQuestion(ctx, state, &q, jdAnalysis.Position, asked, ic.cb)
 		if err != nil {
-			return fmt.Errorf("orchestrator: ask question %d: %w", asked, err)
+			return err
 		}
 		// 标注题目来源
 		if q.Source != "" && q.Source != "llm" {
@@ -79,20 +79,20 @@ func (o *Orchestrator) nodeInterview(ctx context.Context, ic *interviewCtx) erro
 				ic.cb.OnStageChange("terminated", fmt.Sprintf("用户主动终止面试（已完成 %d/%d 题）", len(state.QAHistory), state.TotalQuestions))
 				break
 			}
-			return fmt.Errorf("orchestrator: get answer: %w", err)
+			return err
 		}
 
 		// 评分
 		score, err := o.interviewer.ScoreAnswer(ctx, &q, answer)
 		if err != nil {
-			return fmt.Errorf("orchestrator: score answer %d: %w", asked, err)
+			return err
 		}
 		ic.cb.OnScore(score)
 
 		// 更新候选人动态画像
 		updatedProfile, profileErr := o.interviewer.UpdateCandidateProfile(ctx, state.CandidateProfile, asked, &q, score)
 		if profileErr != nil {
-			log.Printf("[Profile] 画像更新失败（不影响主流程）: %v", profileErr)
+			slog.Warn("候选人画像更新失败", "component", "interview", "question_num", asked, "error", profileErr)
 		} else {
 			state.CandidateProfile = updatedProfile
 		}
@@ -161,12 +161,14 @@ func (o *Orchestrator) nodeInterview(ctx context.Context, ic *interviewCtx) erro
 	return nil
 }
 
-// afterInterview interview 之后的分支：用户未作答即终止 → 直接结束（不生成报告）；否则进入低分巩固/评估。
-func (o *Orchestrator) afterInterview(ic *interviewCtx) string {
-	if ic.userTerminated && len(ic.state.QAHistory) == 0 {
-		return compose.END
-	}
-	return "weak_review"
+// afterInterview 在未作答即退出时结束流程，其余情况继续执行下一步。
+func (ic *interviewCtx) afterInterview(next string) *compose.GraphBranch {
+	return compose.NewGraphBranch(func(context.Context, string) (string, error) {
+		if ic.userTerminated && len(ic.state.QAHistory) == 0 {
+			return compose.END, nil
+		}
+		return next, nil
+	}, map[string]bool{next: true, compose.END: true})
 }
 
 // askQuestion 优先流式生成面试题，并把增量推给前端。

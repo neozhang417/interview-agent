@@ -2,7 +2,6 @@ package agent
 
 import (
 	"embed"
-	"fmt"
 	"strings"
 	"text/template"
 
@@ -42,7 +41,7 @@ func renderInterviewerPrompt(state *imodel.InterviewState, position string) (str
 		*imodel.InterviewState
 	}{position, state})
 	if err != nil {
-		return "", fmt.Errorf("interviewer: render system prompt: %w", err)
+		return "", err
 	}
 	return buf.String(), nil
 }

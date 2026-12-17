@@ -2,7 +2,6 @@ package config
 
 import (
 	"context"
-	"fmt"
 
 	"interview-agent/internal/rag"
 )
@@ -11,11 +10,7 @@ import (
 func NewMilvusStore(ctx context.Context, cfg *Config, topK int) (*rag.MilvusStore, error) {
 	embedder, err := rag.NewEmbedder(ctx, cfg.LLM.APIKey, cfg.LLM.BaseURL, cfg.LLM.EmbeddingModel)
 	if err != nil {
-		return nil, fmt.Errorf("创建 Embedder 失败: %w", err)
+		return nil, err
 	}
-	store, err := rag.NewMilvusStore(ctx, cfg.Milvus.Addr, embedder, topK)
-	if err != nil {
-		return nil, fmt.Errorf("连接 Milvus 失败 (%s): %w", cfg.Milvus.Addr, err)
-	}
-	return store, nil
+	return rag.NewMilvusStore(ctx, cfg.Milvus.Addr, embedder, topK)
 }

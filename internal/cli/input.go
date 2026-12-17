@@ -2,7 +2,7 @@ package cli
 
 import (
 	"context"
-	"fmt"
+	"log/slog"
 	"strings"
 
 	"interview-agent/common"
@@ -16,11 +16,11 @@ func isQuit(s string) bool {
 
 // readDocument 支持第一行直接给出文件路径、岗位链接或正文。
 func (t *Terminal) readDocument(ctx context.Context, label string, allowURL bool) (string, error) {
-	fmt.Fprintf(t.out, "\n请提供%s，可输入文件路径", label)
+	options := "文件路径"
 	if allowURL {
-		fmt.Fprint(t.out, "、招聘页面 URL")
+		options += "、招聘页面 URL"
 	}
-	fmt.Fprint(t.out, "，或直接粘贴文本（单独一行 END 结束）。\n请输入: ")
+	t.out.Info("\n请提供" + label + "，可输入" + options + "，或直接粘贴文本（单独一行 END 结束）。\n请输入: ")
 	if !t.in.Scan() {
 		return "", t.in.Err()
 	}
@@ -38,12 +38,8 @@ func (t *Terminal) readDocument(ctx context.Context, label string, allowURL bool
 }
 
 func (t *Terminal) fetchJD(ctx context.Context, url string) (string, error) {
-	fmt.Fprintf(t.out, "正在抓取: %s\n", url)
-	jd, err := loader.ExtractJDFromURL(ctx, url, t.deps.ChatModel)
-	if err != nil {
-		return "", fmt.Errorf("URL 抓取失败，请改用文件或手动输入: %w", err)
-	}
-	return jd, nil
+	slog.InfoContext(ctx, "正在抓取招聘页面", "component", "cli")
+	return loader.ExtractJDFromURL(ctx, url, t.deps.ChatModel)
 }
 
 func (t *Terminal) readLines(lines []string) (string, error) {
@@ -61,7 +57,7 @@ func (t *Terminal) readLines(lines []string) (string, error) {
 }
 
 func (t *Terminal) readAnswer() (string, error) {
-	fmt.Fprintln(t.out, "你的回答（输入 END 结束本题，输入 quit 终止面试）：")
+	t.out.Info("你的回答（输入 END 结束本题，输入 quit 终止面试）：\n")
 	if !t.in.Scan() {
 		if err := t.in.Err(); err != nil {
 			return "", err

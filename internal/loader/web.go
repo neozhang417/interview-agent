@@ -2,7 +2,7 @@ package loader
 
 import (
 	"context"
-	"fmt"
+	"errors"
 	"strings"
 
 	"github.com/cloudwego/eino/components/model"
@@ -35,7 +35,7 @@ func CloseWebScraper() {
 // FetchURL 通过 MCP Playwright 抓取网页内容（支持 JS 渲染的 SPA 页面）
 func FetchURL(ctx context.Context, url string) (string, error) {
 	if webScraper == nil {
-		return "", fmt.Errorf("loader: MCP 网页抓取器未初始化，请先调用 InitWebScraper()")
+		return "", errors.New("loader: MCP 网页抓取器未初始化，请先调用 InitWebScraper()")
 	}
 
 	return webScraper.ScrapeURL(ctx, url)
@@ -76,7 +76,7 @@ func ExtractJDFromURL(ctx context.Context, url string, chatModel model.ChatModel
 	invalidMarkers := []string{"无法提取", "无法识别", "未包含", "不包含", "没有找到", "错误页", "err_"}
 	for _, marker := range invalidMarkers {
 		if strings.Contains(respLower, marker) {
-			return "", fmt.Errorf("loader: 该链接未包含有效的职位描述，请直接粘贴 JD 文本或上传文件")
+			return "", errors.New("loader: 该链接未包含有效的职位描述，请直接粘贴 JD 文本或上传文件")
 		}
 	}
 

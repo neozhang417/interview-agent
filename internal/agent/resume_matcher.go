@@ -4,12 +4,12 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"interview-agent/common"
 
 	"github.com/bytedance/sonic"
 	"github.com/cloudwego/eino/components/model"
 	"github.com/cloudwego/eino/schema"
 
+	"interview-agent/common"
 	imodel "interview-agent/internal/entity"
 )
 
@@ -36,13 +36,13 @@ func (m *ResumeMatcher) Match(ctx context.Context, jdAnalysis *imodel.JDAnalysis
 
 	resp, err := m.chatModel.Generate(ctx, messages)
 	if err != nil {
-		return nil, fmt.Errorf("resume_matcher: generate: %w", err)
+		return nil, err
 	}
 
 	result := &imodel.ResumeMatchResult{}
 	content := common.ExtractJSON(resp.Content)
 	if err := json.Unmarshal([]byte(content), result); err != nil {
-		return nil, fmt.Errorf("resume_matcher: parse response: %w\nraw: %s", err, resp.Content)
+		return nil, err
 	}
 
 	return result, nil

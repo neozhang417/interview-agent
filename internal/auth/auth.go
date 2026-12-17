@@ -5,7 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
-	"log"
+	"log/slog"
 	"time"
 	"unicode/utf8"
 
@@ -18,7 +18,8 @@ import (
 var (
 	ErrUserExists        = errors.New("用户名已存在")
 	ErrInvalidCredential = errors.New("用户名或密码错误")
-	ErrInvalidInput      = errors.New("参数不合法")
+	ErrUsernameLength    = errors.New("参数不合法: 用户名长度需在 2-32 字符之间")
+	ErrPasswordLength    = errors.New("参数不合法: 密码长度需在 6-64 字符之间")
 )
 
 // Service 认证服务
@@ -34,9 +35,9 @@ func NewService(db *sql.DB, jwtSecret string) (*Service, error) {
 		jwtSecret: []byte(jwtSecret),
 	}
 	if err := s.users.Migrate(context.Background()); err != nil {
-		return nil, fmt.Errorf("auth: migrate: %w", err)
+		return nil, err
 	}
-	log.Println("[Auth] 用户表就绪")
+	slog.Info("用户表就绪", "component", "auth")
 	return s, nil
 }
 
@@ -48,14 +49,14 @@ func (s *Service) Register(ctx context.Context, username, password string) (stri
 
 	hash, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
 	if err != nil {
-		return "", fmt.Errorf("auth: bcrypt: %w", err)
+		return "", err
 	}
 
 	if err := s.users.Create(ctx, username, string(hash)); err != nil {
 		if errors.Is(err, mysql.ErrDuplicateUser) {
 			return "", ErrUserExists
 		}
-		return "", fmt.Errorf("auth: create user: %w", err)
+		return "", err
 	}
 
 	return s.generateToken(username)
@@ -68,7 +69,7 @@ func (s *Service) Login(ctx context.Context, username, password string) (string,
 		return "", ErrInvalidCredential
 	}
 	if err != nil {
-		return "", fmt.Errorf("auth: query user: %w", err)
+		return "", err
 	}
 
 	if err := bcrypt.CompareHashAndPassword([]byte(hash), []byte(password)); err != nil {
@@ -82,17 +83,17 @@ func (s *Service) Login(ctx context.Context, username, password string) (string,
 func (s *Service) ValidateToken(tokenStr string) (string, error) {
 	token, err := jwt.Parse(tokenStr, func(t *jwt.Token) (any, error) {
 		if _, ok := t.Method.(*jwt.SigningMethodHMAC); !ok {
-			return nil, fmt.Errorf("unexpected signing method: %v", t.Header["alg"])
+			return nil, errors.New(fmt.Sprintf("unexpected signing method: %v", t.Header["alg"]))
 		}
 		return s.jwtSecret, nil
 	})
 	if err != nil {
-		return "", fmt.Errorf("auth: invalid token: %w", err)
+		return "", err
 	}
 
 	sub, err := token.Claims.GetSubject()
 	if err != nil || sub == "" {
-		return "", fmt.Errorf("auth: missing subject in token")
+		return "", errors.New("auth: missing subject in token")
 	}
 
 	return sub, nil
@@ -111,11 +112,11 @@ func (s *Service) generateToken(username string) (string, error) {
 func validateInput(username, password string) error {
 	uLen := utf8.RuneCountInString(username)
 	if uLen < 2 || uLen > 32 {
-		return fmt.Errorf("%w: 用户名长度需在 2-32 字符之间", ErrInvalidInput)
+		return ErrUsernameLength
 	}
 	pLen := utf8.RuneCountInString(password)
 	if pLen < 6 || pLen > 64 {
-		return fmt.Errorf("%w: 密码长度需在 6-64 字符之间", ErrInvalidInput)
+		return ErrPasswordLength
 	}
 	return nil
 }

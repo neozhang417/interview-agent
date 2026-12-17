@@ -4,8 +4,7 @@ package graph
 import (
 	"context"
 	"errors"
-	"fmt"
-	"log"
+	"log/slog"
 	"os"
 
 	"github.com/cloudwego/eino/components/model"
@@ -137,51 +136,60 @@ type interviewCtx struct {
 	userTerminated bool
 }
 
-// RunInterview 执行完整面试流程：构建并编译一张 compose.Graph（节点闭包捕获本次面试上下文），驱动它跑完。
+type interviewStep struct {
+	name string
+	run  func(context.Context, *interviewCtx) error
+}
+
+func (o *Orchestrator) steps() []interviewStep {
+	return []interviewStep{
+		{"jd_analysis", o.nodeJDAnalysis},
+		{"resume_match", o.nodeResumeMatch},
+		{"question_plan", o.nodeQuestionPlan},
+		{"interview", o.nodeInterview},
+		{"weak_review", o.nodeWeakReview},
+		{"evaluation", o.nodeEvaluation},
+		{"review_plan", o.nodeReviewPlan},
+	}
+}
+
+// lambda 将业务节点绑定到本次面试，图中的字符串仅用于传递控制流。
+func (step interviewStep) lambda(ic *interviewCtx) *compose.Lambda {
+	return compose.InvokableLambda(func(ctx context.Context, _ string) (string, error) {
+		return "", step.run(ctx, ic)
+	})
+}
+
+func compileInterviewGraph(ctx context.Context, ic *interviewCtx, steps []interviewStep) (compose.Runnable[string, string], error) {
+	g := compose.NewGraph[string, string]()
+	prev := compose.START
+	for _, step := range steps {
+		if err := g.AddLambdaNode(step.name, step.lambda(ic)); err != nil {
+			return nil, err
+		}
+		if prev == "interview" {
+			if err := g.AddBranch(prev, ic.afterInterview(step.name)); err != nil {
+				return nil, err
+			}
+		} else if err := g.AddEdge(prev, step.name); err != nil {
+			return nil, err
+		}
+		prev = step.name
+	}
+	if err := g.AddEdge(prev, compose.END); err != nil {
+		return nil, err
+	}
+	return g.Compile(ctx)
+}
+
+// RunInterview 执行完整面试流程。
 func (o *Orchestrator) RunInterview(ctx context.Context, jdText string, resumeText string, userID string, cb *InterviewCallbacks) (*imodel.Session, error) {
 	ic := &interviewCtx{jdText: jdText, resumeText: resumeText, userID: userID, cb: cb}
-
-	g := compose.NewGraph[string, string]()
-
-	_ = g.AddLambdaNode("jd_analysis", compose.InvokableLambda(func(ctx context.Context, _ string) (string, error) {
-		return "", o.nodeJDAnalysis(ctx, ic)
-	}))
-	_ = g.AddLambdaNode("resume_match", compose.InvokableLambda(func(ctx context.Context, _ string) (string, error) {
-		return "", o.nodeResumeMatch(ctx, ic)
-	}))
-	_ = g.AddLambdaNode("question_plan", compose.InvokableLambda(func(ctx context.Context, _ string) (string, error) {
-		return "", o.nodeQuestionPlan(ctx, ic)
-	}))
-	_ = g.AddLambdaNode("interview", compose.InvokableLambda(func(ctx context.Context, _ string) (string, error) {
-		return "", o.nodeInterview(ctx, ic)
-	}))
-	_ = g.AddLambdaNode("weak_review", compose.InvokableLambda(func(ctx context.Context, _ string) (string, error) {
-		return "", o.nodeWeakReview(ctx, ic)
-	}))
-	_ = g.AddLambdaNode("evaluation", compose.InvokableLambda(func(ctx context.Context, _ string) (string, error) {
-		return "", o.nodeEvaluation(ctx, ic)
-	}))
-	_ = g.AddLambdaNode("review_plan", compose.InvokableLambda(func(ctx context.Context, _ string) (string, error) {
-		return "", o.nodeReviewPlan(ctx, ic)
-	}))
-
-	_ = g.AddEdge(compose.START, "jd_analysis")
-	_ = g.AddEdge("jd_analysis", "resume_match")
-	_ = g.AddEdge("resume_match", "question_plan")
-	_ = g.AddEdge("question_plan", "interview")
-	// interview 之后的条件分支：用户未作答即终止 → END；否则 → weak_review
-	_ = g.AddBranch("interview", compose.NewGraphBranch(
-		func(ctx context.Context, _ string) (string, error) { return o.afterInterview(ic), nil },
-		map[string]bool{"weak_review": true, compose.END: true}))
-	_ = g.AddEdge("weak_review", "evaluation")
-	_ = g.AddEdge("evaluation", "review_plan")
-	_ = g.AddEdge("review_plan", compose.END)
-
-	runnable, err := g.Compile(ctx)
+	runnable, err := compileInterviewGraph(ctx, ic, o.steps())
 	if err != nil {
-		return nil, fmt.Errorf("orchestrator: compile graph: %w", err)
+		return nil, err
 	}
-	log.Printf("[Orchestrator] 面试流程 compose.Graph 已编译，开始执行")
+	slog.Info("面试流程已编译，开始执行", "component", "orchestrator")
 
 	if _, err := runnable.Invoke(ctx, ""); err != nil {
 		return nil, err

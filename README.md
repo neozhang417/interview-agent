@@ -127,11 +127,10 @@ go build -o bin/interview-agent .
 go run . web
 ```
 
-启动成功后：
+启动时，默认文本日志会显示服务地址。
 
 ```text
-[Web] 服务器启动: http://localhost:9090
-[Web] 前端请访问: http://localhost:5173
+level=INFO msg="启动 Web 服务" component=web addr=:9090 url=http://localhost:9090 frontend=http://localhost:5173
 ```
 
 验证健康检查：
@@ -409,6 +408,8 @@ JD/简历附件在 `chat` / `start_interview` 中用 `[FILE:filename]base64` 形
 | 变量 | 必填 | 默认值 | 说明 |
 |---|---|---|---|
 | `WEB_PORT` | 否 | `9090` | HTTP 和 WebSocket 监听端口 |
+| `LOG_LEVEL` | 否 | `info` | 最低日志级别，可选 `debug`、`info`、`warn`、`error` |
+| `LOG_FORMAT` | 否 | `text` | 日志格式，可选 `text`、`json` |
 | `DASHSCOPE_API_KEY` | 是 | — | DashScope API Key |
 | `LLM_MODEL` | 否 | `qwen-plus` | 对话模型 |
 | `EMBEDDING_MODEL` | 否 | `text-embedding-v3` | 向量模型 |
@@ -421,6 +422,12 @@ JD/简历附件在 `chat` / `start_interview` 中用 `[FILE:filename]base64` 形
 | `MYSQL_DSN` | 否 | 见 `internal/config/config.go` | MySQL DSN |
 | `GITHUB_TOKEN` | 否 | 空 | GitHub 搜索，未配置时该工具降级/不可用 |
 | `JWT_SECRET` | 否 | 默认值 | 生产环境必须替换为随机字符串 |
+
+### 运行日志
+
+应用统一使用 Go 标准库 `log/slog`。运行日志由默认记录器写入标准错误。命令行提示、帮助和评估摘要由 `internal/console` 的 `slog.Handler` 原样写入标准输出，因此调整日志级别不会隐藏输入提示，JSON 格式也不会影响对话排版。
+
+本地排查问题时可以用 `LOG_LEVEL=debug go run . web` 查看分段解析、检索和难度调整记录。部署时可以设置 `LOG_FORMAT=json`，每条日志占一行，按 `level`、`component` 等字段筛选。
 
 ## 题库数据
 
@@ -507,7 +514,7 @@ docker compose down
 
 ## 常见问题
 
-**Q: 启动时卡在 `[Milvus] 已连接`，或报 `collection 加载超时`？**
+**Q: 启动时卡在 `已连接 Milvus`，或报加载集合超时？**
 
 Milvus standalone 的已知问题：重启后内部节点 ID 变更，旧 collection 的加载元数据没有同步清理。清空 Milvus 数据后重启：
 

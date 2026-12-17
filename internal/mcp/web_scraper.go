@@ -4,8 +4,9 @@ package mcp
 
 import (
 	"context"
+	"errors"
 	"fmt"
-	"log"
+	"log/slog"
 	"strings"
 	"sync"
 	"time"
@@ -27,7 +28,7 @@ func NewWebScraper() (*WebScraper, error) {
 		"@playwright/mcp@latest", "--headless",
 	)
 	if err != nil {
-		return nil, fmt.Errorf("mcp/web_scraper: 启动 Playwright MCP Server 失败: %w", err)
+		return nil, err
 	}
 
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
@@ -43,10 +44,10 @@ func NewWebScraper() (*WebScraper, error) {
 	_, err = cli.Initialize(ctx, initReq)
 	if err != nil {
 		_ = cli.Close()
-		return nil, fmt.Errorf("mcp/web_scraper: MCP 初始化失败: %w", err)
+		return nil, err
 	}
 
-	log.Println("[MCP] Playwright Web Scraper 就绪")
+	slog.Info("Playwright 网页抓取就绪", "component", "mcp")
 	return &WebScraper{client: cli}, nil
 }
 
@@ -65,7 +66,7 @@ func (ws *WebScraper) ScrapeURL(ctx context.Context, url string) (string, error)
 
 	_, err := ws.client.CallTool(ctx, navReq)
 	if err != nil {
-		return "", fmt.Errorf("mcp/web_scraper: 导航失败 (%s): %w", url, err)
+		return "", err
 	}
 
 	// 2. 等待页面加载完成
@@ -83,7 +84,7 @@ func (ws *WebScraper) ScrapeURL(ctx context.Context, url string) (string, error)
 
 	snapResult, err := ws.client.CallTool(ctx, snapReq)
 	if err != nil {
-		return "", fmt.Errorf("mcp/web_scraper: 页面快照失败: %w", err)
+		return "", err
 	}
 
 	// 4. 提取文本内容
@@ -96,7 +97,7 @@ func (ws *WebScraper) ScrapeURL(ctx context.Context, url string) (string, error)
 
 	content = strings.TrimSpace(content)
 	if len(content) < 50 {
-		return "", fmt.Errorf("mcp/web_scraper: 页面内容过短，可能被反爬拦截（长度: %d）", len(content))
+		return "", errors.New(fmt.Sprintf("mcp/web_scraper: 页面内容过短，可能被反爬拦截（长度: %d）", len(content)))
 	}
 
 	// 5. 检测浏览器错误页（连接失败、超时、DNS 解析失败等）
@@ -109,7 +110,7 @@ func (ws *WebScraper) ScrapeURL(ctx context.Context, url string) (string, error)
 	}
 	for _, errStr := range browserErrors {
 		if strings.Contains(lower, errStr) {
-			return "", fmt.Errorf("mcp/web_scraper: 网页无法访问（%s），请检查链接或改用粘贴文本方式", errStr)
+			return "", errors.New(fmt.Sprintf("mcp/web_scraper: 网页无法访问（%s），请检查链接或改用粘贴文本方式", errStr))
 		}
 	}
 
@@ -118,7 +119,7 @@ func (ws *WebScraper) ScrapeURL(ctx context.Context, url string) (string, error)
 		strings.Contains(lower, "请稍候") ||
 		strings.Contains(lower, "验证码") ||
 		strings.Contains(lower, "正在加载中") {
-		return "", fmt.Errorf("mcp/web_scraper: 页面触发了安全验证，无法自动抓取，请改用文件或手动输入方式")
+		return "", errors.New("mcp/web_scraper: 页面触发了安全验证，无法自动抓取，请改用文件或手动输入方式")
 	}
 
 	return content, nil

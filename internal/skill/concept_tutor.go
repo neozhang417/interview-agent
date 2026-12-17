@@ -4,12 +4,12 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"interview-agent/common"
 	"strings"
 
 	"github.com/cloudwego/eino/components/model"
 	"github.com/cloudwego/eino/schema"
 
+	"interview-agent/common"
 	"interview-agent/internal/rag"
 )
 
@@ -80,7 +80,7 @@ func (c *ConceptTutorSkill) handleStart(ctx context.Context, input string, exist
 	// LLM 拆解知识点为核心要点
 	keyPoints, err := c.decomposeKeyPoints(ctx, topic, ragContext)
 	if err != nil {
-		return nil, fmt.Errorf("concept_tutor: 拆解知识点失败: %w", err)
+		return nil, err
 	}
 	if len(keyPoints) == 0 {
 		keyPoints = []string{"核心概念与定义", "工作原理", "应用场景与最佳实践"}
@@ -96,7 +96,7 @@ func (c *ConceptTutorSkill) handleStart(ctx context.Context, input string, exist
 	// 生成第一个要点的讲解
 	explanation, err := c.explainPoint(ctx, topic, keyPoints[0], ragContext, false)
 	if err != nil {
-		return nil, fmt.Errorf("concept_tutor: 生成讲解失败: %w", err)
+		return nil, err
 	}
 
 	content := fmt.Sprintf("[ConceptTutor] 正在准备「%s」的讲解内容...\n\n📖 「%s」共 %d 个核心要点，我们逐个来看。\n\n🔹 **要点 1/%d：%s**\n%s",
@@ -219,7 +219,7 @@ func (c *ConceptTutorSkill) decomposeKeyPoints(ctx context.Context, topic, ragCo
 	jsonStr := common.ExtractJSON(resp.Content)
 	var points []string
 	if err := json.Unmarshal([]byte(jsonStr), &points); err != nil {
-		return nil, fmt.Errorf("parse key points: %w", err)
+		return nil, err
 	}
 	return points, nil
 }

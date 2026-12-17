@@ -5,11 +5,11 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"interview-agent/common"
 
 	"github.com/cloudwego/eino/components/model"
 	"github.com/cloudwego/eino/schema"
 
+	"interview-agent/common"
 	imodel "interview-agent/internal/entity"
 )
 
@@ -32,14 +32,14 @@ func (a *JDAnalyzer) Analyze(ctx context.Context, jdText string) (*imodel.JDAnal
 
 	resp, err := a.chatModel.Generate(ctx, messages)
 	if err != nil {
-		return nil, fmt.Errorf("jd_analyzer: generate: %w", err)
+		return nil, err
 	}
 
 	// 解析 JSON 响应
 	result := &imodel.JDAnalysis{}
 	content := common.ExtractJSON(resp.Content)
 	if err := json.Unmarshal([]byte(content), result); err != nil {
-		return nil, fmt.Errorf("jd_analyzer: parse response: %w\nraw: %s", err, resp.Content)
+		return nil, err
 	}
 
 	result.RawJD = jdText
