@@ -25,12 +25,12 @@ import (
 // ReviewPlanner 复习规划 Agent —— 全项目唯一真正调用外部工具的 Agent，用 Eino ReAct 实现：
 // 模型根据评估报告自主决定是否、用什么关键词调用 GitHub 搜索工具，再综合产出复习计划。
 type ReviewPlanner struct {
-	chatModel      model.ChatModel
+	chatModel      model.ToolCallingChatModel
 	githubSearcher *mcp.GitHubSearcher // 可选，nil 时退化为纯 LLM 生成
 }
 
 // NewReviewPlanner 创建复习规划 Agent
-func NewReviewPlanner(chatModel model.ChatModel) *ReviewPlanner {
+func NewReviewPlanner(chatModel model.ToolCallingChatModel) *ReviewPlanner {
 	return &ReviewPlanner{chatModel: chatModel}
 }
 
@@ -90,8 +90,8 @@ func (p *ReviewPlanner) generateWithReactAgent(ctx context.Context, userMsg stri
 	}
 
 	agent, err := react.NewAgent(ctx, &react.AgentConfig{
-		Model:       p.chatModel,
-		ToolsConfig: compose.ToolsNodeConfig{Tools: []tool.BaseTool{ghTool}},
+		ToolCallingModel: p.chatModel,
+		ToolsConfig:      compose.ToolsNodeConfig{Tools: []tool.BaseTool{ghTool}},
 		MessageModifier: func(_ context.Context, input []*schema.Message) []*schema.Message {
 			return append([]*schema.Message{schema.SystemMessage(reviewPlannerInstruction)}, input...)
 		},

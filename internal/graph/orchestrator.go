@@ -45,7 +45,7 @@ type Orchestrator struct {
 
 // OrchestratorConfig 编排器配置
 type OrchestratorConfig struct {
-	ChatModel      model.ChatModel
+	ChatModel      model.ToolCallingChatModel
 	Store          memory.Store        // Redis+MySQL 组合存储
 	MilvusStore    *rag.MilvusStore    // Milvus 向量存储（支持按用户检索/删除）
 	BM25Manager    *rag.BM25Manager    // BM25 按用户管理

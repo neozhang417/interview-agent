@@ -22,13 +22,13 @@ var compareTriggers = []string{
 
 // TechCompareSkill 技术对比技能：多维度对比表 → 场景化选型建议
 type TechCompareSkill struct {
-	chatModel   model.ChatModel
+	chatModel   model.BaseChatModel
 	milvusStore *rag.MilvusStore
 	bm25Manager *rag.BM25Manager
 }
 
 // NewTechCompareSkill 创建技术对比 Skill
-func NewTechCompareSkill(chatModel model.ChatModel, milvusStore *rag.MilvusStore, bm25Manager *rag.BM25Manager) *TechCompareSkill {
+func NewTechCompareSkill(chatModel model.BaseChatModel, milvusStore *rag.MilvusStore, bm25Manager *rag.BM25Manager) *TechCompareSkill {
 	return &TechCompareSkill{
 		chatModel:   chatModel,
 		milvusStore: milvusStore,

@@ -37,7 +37,7 @@ type ParseError struct {
 
 // ParseQuestionBank 解析非结构化题库文本为结构化题目
 // 超过分段阈值时，优先按题目标题分段，逐段调用 LLM 解析后合并结果。
-func ParseQuestionBank(ctx context.Context, chatModel model.ChatModel, rawText string) (*ParseResult, error) {
+func ParseQuestionBank(ctx context.Context, chatModel model.BaseChatModel, rawText string) (*ParseResult, error) {
 	var allRaw []ParsedQuestion
 
 	if len(rawText) <= consts.QuestionSegmentMaxBytes {
@@ -90,7 +90,7 @@ func ParseQuestionBank(ctx context.Context, chatModel model.ChatModel, rawText s
 }
 
 // parseSegment 对单段文本调用 LLM 解析
-func parseSegment(ctx context.Context, chatModel model.ChatModel, text string) ([]ParsedQuestion, error) {
+func parseSegment(ctx context.Context, chatModel model.BaseChatModel, text string) ([]ParsedQuestion, error) {
 	prompt := fmt.Sprintf(consts.QuestionParserPrompt, text)
 	messages := []*schema.Message{
 		schema.UserMessage(prompt),

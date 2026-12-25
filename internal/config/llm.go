@@ -8,12 +8,12 @@ import (
 )
 
 // NewChatModel 创建通义千问 ChatModel（通过 OpenAI 兼容接口）
-func NewChatModel(ctx context.Context, cfg *Config) (model.ChatModel, error) {
+func NewChatModel(ctx context.Context, cfg *Config) (model.ToolCallingChatModel, error) {
 	return NewChatModelWithModel(ctx, cfg, cfg.LLM.Model)
 }
 
 // NewChatModelWithModel 创建指定模型的 ChatModel
-func NewChatModelWithModel(ctx context.Context, cfg *Config, modelName string) (model.ChatModel, error) {
+func NewChatModelWithModel(ctx context.Context, cfg *Config, modelName string) (model.ToolCallingChatModel, error) {
 	temp := float32(0.7)
 	chatModel, err := openai.NewChatModel(ctx, &openai.ChatModelConfig{
 		BaseURL:     cfg.LLM.BaseURL,

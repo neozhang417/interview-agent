@@ -44,7 +44,7 @@ func FetchURL(ctx context.Context, url string) (string, error) {
 
 // ExtractJDFromURL 通过 MCP 抓取网页 + 用 LLM 提取 JD 正文
 // 招聘页面通常夹杂导航和广告，用 LLM 从抓取内容中提取核心 JD
-func ExtractJDFromURL(ctx context.Context, url string, chatModel model.ChatModel) (string, error) {
+func ExtractJDFromURL(ctx context.Context, url string, chatModel model.BaseChatModel) (string, error) {
 	rawText, err := FetchURL(ctx, url)
 	if err != nil {
 		return "", err

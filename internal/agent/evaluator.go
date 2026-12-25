@@ -16,11 +16,11 @@ import (
 
 // Evaluator 评估 Agent，负责生成面试评估报告
 type Evaluator struct {
-	chatModel model.ChatModel
+	chatModel model.BaseChatModel
 }
 
 // NewEvaluator 创建评估 Agent
-func NewEvaluator(chatModel model.ChatModel) *Evaluator {
+func NewEvaluator(chatModel model.BaseChatModel) *Evaluator {
 	return &Evaluator{chatModel: chatModel}
 }
 

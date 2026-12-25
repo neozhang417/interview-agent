@@ -22,11 +22,11 @@ type EvalResult struct {
 
 // Evaluator RAG 质量评估器
 type Evaluator struct {
-	chatModel model.ChatModel
+	chatModel model.BaseChatModel
 }
 
 // NewEvaluator 创建 RAG 评估器
-func NewEvaluator(chatModel model.ChatModel) *Evaluator {
+func NewEvaluator(chatModel model.BaseChatModel) *Evaluator {
 	return &Evaluator{chatModel: chatModel}
 }
 

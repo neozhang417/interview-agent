@@ -23,13 +23,13 @@ var tutorTriggers = []string{
 
 // ConceptTutorSkill 知识点讲解技能：分步讲解 + 互动确认
 type ConceptTutorSkill struct {
-	chatModel   model.ChatModel
+	chatModel   model.BaseChatModel
 	milvusStore *rag.MilvusStore
 	bm25Manager *rag.BM25Manager
 }
 
 // NewConceptTutorSkill 创建知识讲解 Skill
-func NewConceptTutorSkill(chatModel model.ChatModel, milvusStore *rag.MilvusStore, bm25Manager *rag.BM25Manager) *ConceptTutorSkill {
+func NewConceptTutorSkill(chatModel model.BaseChatModel, milvusStore *rag.MilvusStore, bm25Manager *rag.BM25Manager) *ConceptTutorSkill {
 	return &ConceptTutorSkill{
 		chatModel:   chatModel,
 		milvusStore: milvusStore,

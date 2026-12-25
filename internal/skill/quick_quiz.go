@@ -28,13 +28,13 @@ var quizContexts = []string{"题", "面试题", "问题"}
 
 // QuickQuizSkill 快速测验技能：RAG 检索题目 → 逐题作答 → 评分 → 总结
 type QuickQuizSkill struct {
-	chatModel   model.ChatModel
+	chatModel   model.BaseChatModel
 	milvusStore *rag.MilvusStore
 	bm25Manager *rag.BM25Manager
 }
 
 // NewQuickQuizSkill 创建快速测验 Skill
-func NewQuickQuizSkill(chatModel model.ChatModel, milvusStore *rag.MilvusStore, bm25Manager *rag.BM25Manager) *QuickQuizSkill {
+func NewQuickQuizSkill(chatModel model.BaseChatModel, milvusStore *rag.MilvusStore, bm25Manager *rag.BM25Manager) *QuickQuizSkill {
 	return &QuickQuizSkill{
 		chatModel:   chatModel,
 		milvusStore: milvusStore,

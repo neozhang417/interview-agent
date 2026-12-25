@@ -16,11 +16,11 @@ import (
 
 // QuestionPlanner 出题规划 Agent
 type QuestionPlanner struct {
-	chatModel model.ChatModel
+	chatModel model.BaseChatModel
 }
 
 // NewQuestionPlanner 创建出题规划 Agent
-func NewQuestionPlanner(chatModel model.ChatModel) *QuestionPlanner {
+func NewQuestionPlanner(chatModel model.BaseChatModel) *QuestionPlanner {
 	return &QuestionPlanner{chatModel: chatModel}
 }
 

@@ -16,7 +16,7 @@ import (
 // 测试替身
 // ============================================================
 
-// fakeChatModel 是 model.ChatModel 的测试替身，避免单测依赖真实大模型
+// fakeChatModel 是 model.BaseChatModel 的测试替身，避免单测依赖真实大模型
 type fakeChatModel struct {
 	generate func(ctx context.Context, input []*schema.Message) (*schema.Message, error)
 	calls    int
@@ -33,8 +33,6 @@ func (f *fakeChatModel) Generate(ctx context.Context, input []*schema.Message, _
 func (f *fakeChatModel) Stream(context.Context, []*schema.Message, ...model.Option) (*schema.StreamReader[*schema.Message], error) {
 	return nil, errors.New("fakeChatModel: Stream 未实现")
 }
-
-func (f *fakeChatModel) BindTools([]*schema.ToolInfo) error { return nil }
 
 // route 描述一条 prompt 匹配规则
 type route struct {

@@ -20,7 +20,7 @@ import (
 
 // 模拟正等待模型返回的 JD 分析，验证取消信号能到达 Graph 内部。
 type blockingModel struct {
-	model.ChatModel
+	model.ToolCallingChatModel
 	started chan struct{}
 	stopped chan struct{}
 }

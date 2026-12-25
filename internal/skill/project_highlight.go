@@ -22,11 +22,11 @@ var projectTriggers = []string{
 
 // ProjectHighlightSkill 项目亮点提炼技能：STAR 重构 → 亮点提炼 → 模拟追问
 type ProjectHighlightSkill struct {
-	chatModel model.ChatModel
+	chatModel model.BaseChatModel
 }
 
 // NewProjectHighlightSkill 创建项目亮点提炼 Skill
-func NewProjectHighlightSkill(chatModel model.ChatModel) *ProjectHighlightSkill {
+func NewProjectHighlightSkill(chatModel model.BaseChatModel) *ProjectHighlightSkill {
 	return &ProjectHighlightSkill{chatModel: chatModel}
 }
 

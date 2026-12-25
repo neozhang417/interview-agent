@@ -12,11 +12,11 @@ import (
 
 // ChatAgent 聊天 Agent，处理非面试场景的日常对话
 type ChatAgent struct {
-	chatModel model.ChatModel
+	chatModel model.BaseChatModel
 }
 
 // NewChatAgent 创建聊天 Agent
-func NewChatAgent(chatModel model.ChatModel) *ChatAgent {
+func NewChatAgent(chatModel model.BaseChatModel) *ChatAgent {
 	return &ChatAgent{chatModel: chatModel}
 }
 

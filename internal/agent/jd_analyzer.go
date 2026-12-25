@@ -16,11 +16,11 @@ import (
 
 // JDAnalyzer JD 分析 Agent，负责解析岗位描述并提取结构化信息
 type JDAnalyzer struct {
-	chatModel model.ChatModel
+	chatModel model.BaseChatModel
 }
 
 // NewJDAnalyzer 创建 JD 分析 Agent
-func NewJDAnalyzer(chatModel model.ChatModel) *JDAnalyzer {
+func NewJDAnalyzer(chatModel model.BaseChatModel) *JDAnalyzer {
 	return &JDAnalyzer{chatModel: chatModel}
 }
 

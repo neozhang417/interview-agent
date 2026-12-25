@@ -16,11 +16,11 @@ import (
 
 // ResumeMatcher 简历匹配 Agent，负责分析简历与 JD 的匹配度
 type ResumeMatcher struct {
-	chatModel model.ChatModel
+	chatModel model.BaseChatModel
 }
 
 // NewResumeMatcher 创建简历匹配 Agent
-func NewResumeMatcher(chatModel model.ChatModel) *ResumeMatcher {
+func NewResumeMatcher(chatModel model.BaseChatModel) *ResumeMatcher {
 	return &ResumeMatcher{chatModel: chatModel}
 }
 

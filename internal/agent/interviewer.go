@@ -18,11 +18,11 @@ import (
 
 // Interviewer 面试官 Agent，负责主持面试对话
 type Interviewer struct {
-	chatModel model.ChatModel
+	chatModel model.BaseChatModel
 }
 
 // NewInterviewer 创建面试官 Agent
-func NewInterviewer(chatModel model.ChatModel) *Interviewer {
+func NewInterviewer(chatModel model.BaseChatModel) *Interviewer {
 	return &Interviewer{chatModel: chatModel}
 }
 

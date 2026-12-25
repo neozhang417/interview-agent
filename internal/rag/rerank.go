@@ -19,12 +19,12 @@ import (
 
 // Reranker 基于 LLM 的重排序器
 type Reranker struct {
-	chatModel model.ChatModel
+	chatModel model.BaseChatModel
 	topK      int
 }
 
 // NewReranker 创建 LLM 重排序器
-func NewReranker(chatModel model.ChatModel, topK int) *Reranker {
+func NewReranker(chatModel model.BaseChatModel, topK int) *Reranker {
 	if topK <= 0 {
 		topK = 5
 	}
