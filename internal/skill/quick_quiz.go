@@ -13,6 +13,7 @@ import (
 	"github.com/cloudwego/eino/schema"
 
 	"interview-agent/common"
+	"interview-agent/internal/const"
 	"interview-agent/internal/rag"
 )
 
@@ -284,7 +285,7 @@ func (q *QuickQuizSkill) buildSummaryContent(state *SkillState, scores []any) st
 // retrieveQuestions 从 RAG 检索题目（按用户隔离，只检索该用户自己的题库）
 func (q *QuickQuizSkill) retrieveQuestions(ctx context.Context, topic string, count int, userID string) ([]quizQuestion, error) {
 	if userID == "" {
-		userID = "default_user"
+		userID = consts.DefaultUserID
 	}
 
 	var allDocs []*schema.Document
@@ -325,7 +326,7 @@ func (q *QuickQuizSkill) retrieveQuestions(ctx context.Context, topic string, co
 		if content == "" {
 			continue
 		}
-		diff := "medium"
+		diff := string(consts.DifficultyMedium)
 		if d.MetaData != nil {
 			if v, ok := d.MetaData["difficulty"].(string); ok && v != "" {
 				diff = v
@@ -342,17 +343,7 @@ func (q *QuickQuizSkill) retrieveQuestions(ctx context.Context, topic string, co
 
 // generateQuestions 通过 LLM 生成题目
 func (q *QuickQuizSkill) generateQuestions(ctx context.Context, topic string, count int) ([]quizQuestion, error) {
-	prompt := fmt.Sprintf(`请生成 %d 道关于「%s」的技术面试题。
-要求：
-1. 难度从易到难递进
-2. 每道题包含题目内容和参考答案要点
-3. 只出概念理解、原理分析、场景设计类题目，不要出需要写代码或看代码输出的题目
-4. 输出纯 JSON 数组格式：
-[
-  {"content": "题目内容", "reference": "参考答案要点", "difficulty": "easy/medium/hard"}
-]
-
-只输出 JSON，不要其他文字。`, count, topic)
+	prompt := fmt.Sprintf(consts.QuizQuestionsPrompt, count, topic)
 
 	resp, err := q.chatModel.Generate(ctx, []*schema.Message{schema.UserMessage(prompt)})
 	if err != nil {
@@ -369,24 +360,7 @@ func (q *QuickQuizSkill) generateQuestions(ctx context.Context, topic string, co
 
 // scoreAnswer 评分（复用面试官 Agent 的评分 Prompt 逻辑）
 func (q *QuickQuizSkill) scoreAnswer(ctx context.Context, question, answer, reference string) (float64, string, []string, []string, error) {
-	prompt := fmt.Sprintf(`请对候选人的回答进行客观评分和反馈。
-
-题目：%s
-候选人回答：%s
-参考答案要点：%s
-
-【核心原则】严格基于候选人实际回答的内容进行评分：
-- 只认定候选人明确表述出来的知识点
-- 候选人没有提到的知识点，一律算作遗漏
-- 候选人说"不会"、"不知道"等，得分应为 0-10 分
-
-请输出纯 JSON 格式：
-{
-  "score": <0-100>,
-  "feedback": "简要反馈",
-  "key_points_hit": ["命中的知识点"],
-  "key_points_missed": ["遗漏的知识点"]
-}`, question, answer, reference)
+	prompt := fmt.Sprintf(consts.QuizScorePrompt, question, answer, reference)
 
 	resp, err := q.chatModel.Generate(ctx, []*schema.Message{schema.UserMessage(prompt)})
 	if err != nil {
@@ -465,12 +439,12 @@ func splitContentAndReference(content string) (string, string) {
 
 // difficultyLabel 难度标签
 func difficultyLabel(d string) string {
-	switch d {
-	case "easy":
+	switch consts.DifficultyLevel(d) {
+	case consts.DifficultyEasy:
 		return "基础"
-	case "medium":
+	case consts.DifficultyMedium:
 		return "中等"
-	case "hard":
+	case consts.DifficultyHard:
 		return "困难"
 	default:
 		return "中等"

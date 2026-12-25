@@ -10,6 +10,7 @@ import (
 	"github.com/cloudwego/eino/schema"
 
 	"interview-agent/common"
+	"interview-agent/internal/const"
 	"interview-agent/internal/rag"
 )
 
@@ -202,14 +203,7 @@ func (c *ConceptTutorSkill) decomposeKeyPoints(ctx context.Context, topic, ragCo
 		ragSection = fmt.Sprintf("\n\n以下是从题库检索到的相关参考资料，请参考：\n%s", ragContext)
 	}
 
-	prompt := fmt.Sprintf(`请将「%s」这个技术知识点拆解为 3-5 个核心要点，用于分步教学。
-要求：
-1. 每个要点是一个简短的标题（10字以内）
-2. 从基础到深入排列
-3. 覆盖：定义/原理 → 实现机制 → 应用场景/面试考点
-%s
-
-输出纯 JSON 数组，如：["三色标记法", "写屏障机制", "GC触发条件", "调优实践"]`, topic, ragSection)
+	prompt := fmt.Sprintf(consts.ConceptOutlinePrompt, topic, ragSection)
 
 	resp, err := c.chatModel.Generate(ctx, []*schema.Message{schema.UserMessage(prompt)})
 	if err != nil {
@@ -236,13 +230,7 @@ func (c *ConceptTutorSkill) explainPoint(ctx context.Context, topic, point, ragC
 		ragSection = fmt.Sprintf("\n\n参考资料：\n%s", ragContext)
 	}
 
-	prompt := fmt.Sprintf(`请讲解「%s」中「%s」这个要点。
-
-要求：
-- %s
-- 控制在 200 字以内
-- 面向技术面试准备，突出面试中的高频考点
-- 不要输出标题，直接讲内容%s`, topic, point, style, ragSection)
+	prompt := fmt.Sprintf(consts.ConceptExplanationPrompt, topic, point, style, ragSection)
 
 	resp, err := c.chatModel.Generate(ctx, []*schema.Message{schema.UserMessage(prompt)})
 	if err != nil {
@@ -254,7 +242,7 @@ func (c *ConceptTutorSkill) explainPoint(ctx context.Context, topic, point, ragC
 // fetchRAGContext 从 RAG 检索相关参考资料（按用户隔离）
 func (c *ConceptTutorSkill) fetchRAGContext(ctx context.Context, topic string, userID string) string {
 	if userID == "" {
-		userID = "default_user"
+		userID = consts.DefaultUserID
 	}
 
 	var docs []*schema.Document

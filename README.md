@@ -182,6 +182,11 @@ interview-agent/
 ├── internal/
 │   ├── app/                     # 命令分发、依赖装配、Web 启动、题库导入
 │   ├── cli/                     # 终端聊天、输入和面试回调
+│   ├── const/                   # Go 常量（包名 consts）
+│   │   ├── *_prompts.go         # 按模块管理提示词模板
+│   │   ├── interview.go         # 用户意图、难度、会话状态和题型
+│   │   ├── defaults.go          # 默认用户、题库分段和长期记忆参数
+│   │   └── rag.go               # 检索、向量存储和重排序参数
 │   ├── entity/                  # 面试、题库、记忆和用户画像模型
 │   ├── eval/                    # 离线评估命令、数据集、指标和报告
 │   ├── storage/
@@ -231,7 +236,11 @@ interview-agent/
 └── README.md
 ```
 
-## 修改 Agent 系统提示词
+## 修改提示词
+
+Go 代码使用的提示词模板按模块放在 [internal/const/](internal/const/) 下的 `*_prompts.go` 文件中。例如，题库解析使用 [loader_prompts.go](internal/const/loader_prompts.go) 中的 `QuestionParserPrompt`。修改时请保留 `%s`、`%d` 等占位符的类型和顺序。
+
+### Agent 系统提示词
 
 在 [internal/agent/prompts/](internal/agent/prompts/) 编辑对应的 `.md` 文件。文件正文会直接发给模型，请保留结构化输出的 JSON 字段名。出题规划分为两个阶段，`direction_planner.md` 规划考点，`question_assembler.md` 生成题目。
 

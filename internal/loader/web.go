@@ -8,6 +8,7 @@ import (
 	"github.com/cloudwego/eino/components/model"
 	"github.com/cloudwego/eino/schema"
 
+	"interview-agent/internal/const"
 	"interview-agent/internal/mcp"
 )
 
@@ -54,12 +55,7 @@ func ExtractJDFromURL(ctx context.Context, url string, chatModel model.ChatModel
 		rawText = rawText[:10000]
 	}
 
-	prompt := `以下是通过浏览器从招聘网页抓取的页面内容（accessibility snapshot 格式），其中包含职位描述（JD）以及一些无关的导航、广告等内容。
-请提取出完整的职位描述部分，包括：岗位名称、工作职责、任职要求、技术栈要求等。
-只输出 JD 正文，不要输出其他内容。
-
-原始页面内容：
-` + rawText
+	prompt := consts.ExtractJDPromptPrefix + rawText
 
 	messages := []*schema.Message{
 		schema.UserMessage(prompt),

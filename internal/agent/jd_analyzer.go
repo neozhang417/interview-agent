@@ -10,6 +10,7 @@ import (
 	"github.com/cloudwego/eino/schema"
 
 	"interview-agent/common"
+	"interview-agent/internal/const"
 	imodel "interview-agent/internal/entity"
 )
 
@@ -27,7 +28,7 @@ func NewJDAnalyzer(chatModel model.ChatModel) *JDAnalyzer {
 func (a *JDAnalyzer) Analyze(ctx context.Context, jdText string) (*imodel.JDAnalysis, error) {
 	messages := []*schema.Message{
 		schema.SystemMessage(jdAnalyzerPrompt),
-		schema.UserMessage(fmt.Sprintf("请分析以下 JD：\n\n%s", jdText)),
+		schema.UserMessage(fmt.Sprintf(consts.AnalyzeJDPrompt, jdText)),
 	}
 
 	resp, err := a.chatModel.Generate(ctx, messages)

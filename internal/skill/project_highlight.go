@@ -9,6 +9,7 @@ import (
 	"github.com/cloudwego/eino/schema"
 
 	"interview-agent/common"
+	"interview-agent/internal/const"
 )
 
 // projectTriggers 触发项目亮点提炼的关键词
@@ -101,25 +102,7 @@ func (p *ProjectHighlightSkill) analyzeProject(ctx context.Context, projectDesc 
 	state.Data["project_desc"] = projectDesc
 	state.Data["phase"] = "mock_interview"
 
-	prompt := fmt.Sprintf(`你是一位资深技术面试辅导专家。请根据以下项目描述，输出三部分内容：
-
-项目描述：
-%s
-
----
-
-**第一部分：STAR 结构重组**
-按 Situation（背景）→ Task（任务）→ Action（行动）→ Result（成果）重新组织项目描述，让表述更清晰有力。
-
-**第二部分：技术亮点提炼（3-5 个）**
-从项目中提取可以在面试中展开讲的技术亮点，每个亮点给出：
-- 一句话亮点（面试中的开场白）
-- 30 秒展开话术（如何深入讲解）
-
-**第三部分：预判面试官追问（3 个）**
-预测面试官最可能针对这个项目追问的 3 个问题，每个给出回答思路提示。
-
-请直接输出内容，使用 Markdown 格式。`, projectDesc)
+	prompt := fmt.Sprintf(consts.ProjectHighlightPrompt, projectDesc)
 
 	resp, err := p.chatModel.Generate(ctx, []*schema.Message{schema.UserMessage(prompt)})
 	if err != nil {
@@ -227,14 +210,7 @@ func (p *ProjectHighlightSkill) generateMockQuestion(ctx context.Context, projec
 		contextInfo = fmt.Sprintf("\n候选人上一轮的回答：%s", lastAnswer)
 	}
 
-	prompt := fmt.Sprintf(`你是一位资深技术面试官，正在针对候选人的项目经历进行追问。
-
-项目描述：
-%s
-%s
-
-这是第 %d 个追问。请基于项目内容生成一个深入的追问问题，考察候选人对技术细节的理解。
-要求：一句话，简短直接，像真实面试官一样。`, projectDesc, contextInfo, idx+1)
+	prompt := fmt.Sprintf(consts.ProjectFollowUpPrompt, projectDesc, contextInfo, idx+1)
 
 	resp, err := p.chatModel.Generate(ctx, []*schema.Message{schema.UserMessage(prompt)})
 	if err != nil {
@@ -245,16 +221,7 @@ func (p *ProjectHighlightSkill) generateMockQuestion(ctx context.Context, projec
 
 // evaluateMockAnswer 评估模拟追问的回答
 func (p *ProjectHighlightSkill) evaluateMockAnswer(ctx context.Context, projectDesc, question, answer string) (string, error) {
-	prompt := fmt.Sprintf(`作为技术面试辅导专家，请对候选人的回答给出简短反馈（2-3句话）。
-
-项目背景：%s
-面试官问题：%s
-候选人回答：%s
-
-反馈要求：
-- 指出回答好的地方
-- 指出可以改进的地方
-- 给一个具体的改进建议`, projectDesc, question, answer)
+	prompt := fmt.Sprintf(consts.ProjectFeedbackPrompt, projectDesc, question, answer)
 
 	resp, err := p.chatModel.Generate(ctx, []*schema.Message{schema.UserMessage(prompt)})
 	if err != nil {

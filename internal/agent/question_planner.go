@@ -10,6 +10,7 @@ import (
 	"github.com/cloudwego/eino/schema"
 
 	"interview-agent/common"
+	"interview-agent/internal/const"
 	imodel "interview-agent/internal/entity"
 )
 
@@ -28,10 +29,10 @@ func (p *QuestionPlanner) PlanDirections(ctx context.Context, jd *imodel.JDAnaly
 	jdJSON, _ := sonic.ConfigStd.MarshalIndent(jd, "", "  ")
 	matchJSON, _ := sonic.ConfigStd.MarshalIndent(match, "", "  ")
 
-	userMsg := fmt.Sprintf("## JD 分析结果\n\n%s\n\n## 简历匹配结果\n\n%s", string(jdJSON), string(matchJSON))
+	userMsg := fmt.Sprintf(consts.PlanDirectionsPrompt, string(jdJSON), string(matchJSON))
 
 	if weakPoints != "" {
-		userMsg += fmt.Sprintf("\n\n## 候选人历史薄弱点（请针对性加强考察）\n\n%s", weakPoints)
+		userMsg += fmt.Sprintf(consts.WeakPointsPrompt, weakPoints)
 	}
 
 	messages := []*schema.Message{
@@ -75,7 +76,7 @@ func (p *QuestionPlanner) AssembleQuestions(ctx context.Context, jd *imodel.JDAn
 		directionsText += "\n"
 	}
 
-	userMsg := fmt.Sprintf("## JD 分析结果\n\n%s\n\n## 简历匹配结果\n\n%s\n\n## 出题方向与题库匹配\n\n%s",
+	userMsg := fmt.Sprintf(consts.AssembleQuestionsPrompt,
 		string(jdJSON), string(matchJSON), directionsText)
 
 	messages := []*schema.Message{
@@ -98,28 +99,28 @@ func (p *QuestionPlanner) AssembleQuestions(ctx context.Context, jd *imodel.JDAn
 }
 
 // AdjustDifficulty 根据面试状态动态调整后续题目难度
-func (p *QuestionPlanner) AdjustDifficulty(state *imodel.InterviewState) imodel.DifficultyLevel {
+func (p *QuestionPlanner) AdjustDifficulty(state *imodel.InterviewState) consts.DifficultyLevel {
 	// 连续答对 2 题以上 → 提高难度
 	if state.ConsecutiveRight >= 2 {
 		switch state.CurrentDifficulty {
-		case imodel.DifficultyEasy:
-			return imodel.DifficultyMedium
-		case imodel.DifficultyMedium:
-			return imodel.DifficultyHard
+		case consts.DifficultyEasy:
+			return consts.DifficultyMedium
+		case consts.DifficultyMedium:
+			return consts.DifficultyHard
 		default:
-			return imodel.DifficultyHard
+			return consts.DifficultyHard
 		}
 	}
 
 	// 连续答错 2 题以上 → 降低难度
 	if state.ConsecutiveWrong >= 2 {
 		switch state.CurrentDifficulty {
-		case imodel.DifficultyHard:
-			return imodel.DifficultyMedium
-		case imodel.DifficultyMedium:
-			return imodel.DifficultyEasy
+		case consts.DifficultyHard:
+			return consts.DifficultyMedium
+		case consts.DifficultyMedium:
+			return consts.DifficultyEasy
 		default:
-			return imodel.DifficultyEasy
+			return consts.DifficultyEasy
 		}
 	}
 

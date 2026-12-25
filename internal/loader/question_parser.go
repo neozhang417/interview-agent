@@ -13,6 +13,7 @@ import (
 	"github.com/cloudwego/eino/schema"
 	"github.com/google/uuid"
 
+	"interview-agent/internal/const"
 	"interview-agent/internal/entity"
 )
 
@@ -34,60 +35,19 @@ type ParseError struct {
 	Reason string `json:"reason"` // 校验失败原因
 }
 
-const questionParserPrompt = `你是一个面试题库解析专家。请从以下文本中提取所有面试题，并转换为结构化 JSON 格式。
-
-## 输入文本
-%s
-
-## 输出要求
-
-请输出一个 JSON 数组，每道题包含以下字段：
-
-[
-  {
-    "content": "题目文本（完整的面试问题）",
-    "reference": "参考答案或答案要点",
-    "difficulty": "easy 或 medium 或 hard",
-    "type": "basic 或 project 或 design 或 algorithm",
-    "skills": ["技能标签1", "技能标签2"]
-  }
-]
-
-## 严格规则（必须遵守）
-
-1. difficulty 只能是以下三个值之一：easy、medium、hard。根据题目考察深度判断。
-2. type 只能是以下四个值之一：
-   - basic：基础知识/概念题
-   - project：项目经验/实战题
-   - design：系统设计/架构题
-   - algorithm：算法/数据结构题
-3. skills 必须是非空数组，填写该题考察的技术方向（如 "Go"、"MySQL"、"Redis"、"微服务"等）。
-4. content 必须是完整的题目文本，不要截断。
-5. reference 必须完整照搬原文中的答案内容，不得改写、缩写或重新组织。如果原文没有答案，填空字符串 ""。
-6. 只输出 JSON 数组，不要输出任何其他文字。
-
-请严格按照上述格式输出，不要添加额外字段，不要修改字段名称。`
-
-var (
-	validDifficulties = map[string]bool{"easy": true, "medium": true, "hard": true}
-	validTypes        = map[string]bool{"basic": true, "project": true, "design": true, "algorithm": true}
-)
-
 // ParseQuestionBank 解析非结构化题库文本为结构化题目
-// 超过 maxSegmentLen 的文本会按段落边界分段，逐段调用 LLM 解析后合并结果
+// 超过分段阈值时，优先按题目标题分段，逐段调用 LLM 解析后合并结果。
 func ParseQuestionBank(ctx context.Context, chatModel model.ChatModel, rawText string) (*ParseResult, error) {
-	const maxSegmentLen = 25000 // 单段最大字符数，留足 prompt 模板和 LLM 输出空间
-
 	var allRaw []ParsedQuestion
 
-	if len(rawText) <= maxSegmentLen {
+	if len(rawText) <= consts.QuestionSegmentMaxBytes {
 		parsed, err := parseSegment(ctx, chatModel, rawText)
 		if err != nil {
 			return nil, err
 		}
 		allRaw = parsed
 	} else {
-		segments := splitByQuestion(rawText, maxSegmentLen)
+		segments := splitByQuestion(rawText, consts.QuestionSegmentMaxBytes)
 		logger := slog.With("component", "question_parser")
 		logger.Info("题库文本分段解析", "bytes", len(rawText), "segments", len(segments))
 		for i, seg := range segments {
@@ -131,7 +91,7 @@ func ParseQuestionBank(ctx context.Context, chatModel model.ChatModel, rawText s
 
 // parseSegment 对单段文本调用 LLM 解析
 func parseSegment(ctx context.Context, chatModel model.ChatModel, text string) ([]ParsedQuestion, error) {
-	prompt := fmt.Sprintf(questionParserPrompt, text)
+	prompt := fmt.Sprintf(consts.QuestionParserPrompt, text)
 	messages := []*schema.Message{
 		schema.UserMessage(prompt),
 	}
@@ -191,11 +151,15 @@ func validateQuestion(q *ParsedQuestion) error {
 	if len(q.Reference) < 10 {
 		return errors.New(fmt.Sprintf("reference 长度不足（仅 %d 字符，要求 ≥ 10）", len(q.Reference)))
 	}
-	if !validDifficulties[q.Difficulty] {
-		return errors.New(fmt.Sprintf("difficulty 值 %q 不在合法枚举中（仅允许 easy/medium/hard）", q.Difficulty))
+	switch consts.DifficultyLevel(q.Difficulty) {
+	case consts.DifficultyEasy, consts.DifficultyMedium, consts.DifficultyHard:
+	default:
+		return fmt.Errorf("difficulty 值 %q 不在合法枚举中（仅允许 easy/medium/hard）", q.Difficulty)
 	}
-	if !validTypes[q.Type] {
-		return errors.New(fmt.Sprintf("type 值 %q 不在合法枚举中（仅允许 basic/project/design/algorithm）", q.Type))
+	switch q.Type {
+	case consts.QuestionTypeBasic, consts.QuestionTypeProject, consts.QuestionTypeDesign, consts.QuestionTypeAlgorithm:
+	default:
+		return fmt.Errorf("type 值 %q 不在合法枚举中（仅允许 basic/project/design/algorithm）", q.Type)
 	}
 	if len(q.Skills) == 0 {
 		return errors.New("skills 为空数组")

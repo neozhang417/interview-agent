@@ -7,6 +7,8 @@ import (
 	"strings"
 
 	"github.com/bytedance/sonic"
+
+	"interview-agent/internal/const"
 )
 
 func SaveReportJSON(report *EvalReport, filePath string) error {
@@ -109,8 +111,8 @@ func renderDifficultyMetrics(b *strings.Builder, r *EvalReport) {
 		return
 	}
 	b.WriteString("## 4. 按难度分组\n\n| Difficulty | Count | Recall@10 | Recall@20 | MRR |\n|------------|-------|-----------|-----------|-----|\n")
-	for _, d := range []string{"easy", "medium", "hard"} {
-		if m, ok := r.DifficultyMetrics[d]; ok {
+	for _, d := range []consts.DifficultyLevel{consts.DifficultyEasy, consts.DifficultyMedium, consts.DifficultyHard} {
+		if m, ok := r.DifficultyMetrics[string(d)]; ok {
 			b.WriteString(fmt.Sprintf("| %s | %d | %.4f | %.4f | %.4f |\n",
 				d, m.Count, m.RecallAt10, m.RecallAt20, m.MRR))
 		}

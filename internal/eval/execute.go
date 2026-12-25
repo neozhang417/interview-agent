@@ -10,11 +10,9 @@ import (
 
 	"interview-agent/internal/config"
 	"interview-agent/internal/console"
+	"interview-agent/internal/const"
 	"interview-agent/internal/rag"
 )
-
-// 评估需要覆盖 Recall@20，线上面试仍使用 10。
-const evalTopK = 20
 
 func execute(ctx context.Context, datasetPath, outDir, note string, skipRerank bool, manifestPath string) error {
 	// 加载评估数据集
@@ -31,11 +29,11 @@ func execute(ctx context.Context, datasetPath, outDir, note string, skipRerank b
 		return err
 	}
 
-	bm25Manager := rag.NewBM25Manager(evalTopK)
+	bm25Manager := rag.NewBM25Manager(consts.EvalTopK)
 	if err := loadBM25FromManifest(bm25Manager, manifestPath); err != nil {
 		return err
 	}
-	milvusStore, err := config.NewMilvusStore(ctx, cfg, evalTopK)
+	milvusStore, err := config.NewMilvusStore(ctx, cfg, consts.EvalTopK)
 	if err != nil {
 		return err
 	}
@@ -47,7 +45,7 @@ func execute(ctx context.Context, datasetPath, outDir, note string, skipRerank b
 	if !skipRerank && cfg.LLM.RerankerType != "none" {
 		switch cfg.LLM.RerankerType {
 		case "cross-encoder":
-			reranker = rag.NewCrossEncoderReranker(cfg.LLM.APIKey, cfg.LLM.RerankModel, evalTopK)
+			reranker = rag.NewCrossEncoderReranker(cfg.LLM.APIKey, cfg.LLM.RerankModel, consts.EvalTopK)
 			rerankerType = "cross-encoder"
 			logger.Info("重排器就绪", "type", rerankerType, "model", cfg.LLM.RerankModel)
 		default:
@@ -55,7 +53,7 @@ func execute(ctx context.Context, datasetPath, outDir, note string, skipRerank b
 			if err != nil {
 				return err
 			}
-			reranker = rag.NewReranker(chatModel, evalTopK)
+			reranker = rag.NewReranker(chatModel, consts.EvalTopK)
 			rerankerType = "llm"
 			logger.Info("重排器就绪", "type", rerankerType, "model", cfg.LLM.Model)
 		}
@@ -66,13 +64,13 @@ func execute(ctx context.Context, datasetPath, outDir, note string, skipRerank b
 	// 构造 RAGConfig 快照
 	ragCfg := RAGConfig{
 		EmbeddingModel: cfg.LLM.EmbeddingModel,
-		VectorDim:      rag.VectorDimension,
-		VectorTopK:     evalTopK,
-		BM25TopK:       evalTopK,
+		VectorDim:      consts.VectorDimension,
+		VectorTopK:     consts.EvalTopK,
+		BM25TopK:       consts.EvalTopK,
 		BM25K1:         1.5,
 		BM25B:          0.75,
 		RerankerType:   rerankerType,
-		RerankTopN:     evalTopK,
+		RerankTopN:     consts.EvalTopK,
 		Note:           note,
 	}
 
@@ -80,7 +78,7 @@ func execute(ctx context.Context, datasetPath, outDir, note string, skipRerank b
 	logger.Info("开始评估")
 	report, err := RunEvaluation(ctx, &RunEvaluationConfig{
 		Dataset:     samples,
-		UserID:      evalUserID,
+		UserID:      consts.EvalUserID,
 		MilvusStore: milvusStore,
 		BM25Manager: bm25Manager,
 		Reranker:    reranker,

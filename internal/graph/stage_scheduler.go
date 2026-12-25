@@ -1,6 +1,9 @@
 package graph
 
-import imodel "interview-agent/internal/entity"
+import (
+	"interview-agent/internal/const"
+	imodel "interview-agent/internal/entity"
+)
 
 // stageConfig 单个面试阶段的配置：题型 + 该阶段实际提问数（从候选池抽取的上限）。
 type stageConfig struct {
@@ -10,14 +13,14 @@ type stageConfig struct {
 
 // defaultStages 面试阶段顺序与每阶段提问数：basic → experience → design。
 var defaultStages = []stageConfig{
-	{"basic", 8},
-	{"experience", 5},
-	{"design", 2},
+	{consts.QuestionTypeBasic, 8},
+	{consts.QuestionTypeExperience, 5},
+	{consts.QuestionTypeDesign, 2},
 }
 
 // adjustFunc 依据当前难度与连对/连错次数，返回下一题难度。
 // 由调用方注入（生产环境包装 QuestionPlanner.AdjustDifficulty），便于解耦与测试。
-type adjustFunc func(cur imodel.DifficultyLevel, consecRight, consecWrong int) imodel.DifficultyLevel
+type adjustFunc func(cur consts.DifficultyLevel, consecRight, consecWrong int) consts.DifficultyLevel
 
 // stageScheduler 面试阶段化取题 + 阶段内难度调节的纯调度逻辑（不含任何 IO）。
 //
@@ -38,7 +41,7 @@ type stageScheduler struct {
 	stageAsked int
 	started    bool
 
-	difficulty  imodel.DifficultyLevel
+	difficulty  consts.DifficultyLevel
 	consecRight int
 	consecWrong int
 }
@@ -71,7 +74,7 @@ func (s *stageScheduler) totalToAsk() int {
 
 // next 返回下一道题及其难度；done=true 表示所有阶段都已问完。
 // 进入新阶段时内部会自动重置难度状态。
-func (s *stageScheduler) next() (q imodel.PlannedQuestion, difficulty imodel.DifficultyLevel, done bool) {
+func (s *stageScheduler) next() (q imodel.PlannedQuestion, difficulty consts.DifficultyLevel, done bool) {
 	for {
 		// 尚未开始、当前阶段已抽满、或当前池已空 → 推进到下一个可用阶段。
 		if s.pool == nil || s.stageAsked >= s.stages[s.stageIdx].askNum || s.pool.empty() {
@@ -104,7 +107,7 @@ func (s *stageScheduler) advanceStage() bool {
 		s.pool = newQuestionPool(candidates)
 		s.stageAsked = 0
 		// 进入新阶段：难度调节独立重置，不参考上一阶段。
-		s.difficulty = imodel.DifficultyMedium
+		s.difficulty = consts.DifficultyMedium
 		s.consecRight = 0
 		s.consecWrong = 0
 		s.started = true

@@ -10,6 +10,7 @@ import (
 	"github.com/cloudwego/eino/schema"
 
 	"interview-agent/common"
+	"interview-agent/internal/const"
 	imodel "interview-agent/internal/entity"
 )
 
@@ -31,7 +32,7 @@ func (m *ResumeMatcher) Match(ctx context.Context, jdAnalysis *imodel.JDAnalysis
 
 	messages := []*schema.Message{
 		schema.SystemMessage(resumeMatcherPrompt),
-		schema.UserMessage(fmt.Sprintf("## 岗位 JD 分析结果\n\n%s\n\n## 候选人简历\n\n%s", jdSummary, resumeSummary)),
+		schema.UserMessage(fmt.Sprintf(consts.MatchResumePrompt, jdSummary, resumeSummary)),
 	}
 
 	resp, err := m.chatModel.Generate(ctx, messages)

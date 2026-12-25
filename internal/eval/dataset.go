@@ -10,6 +10,7 @@ import (
 	"github.com/bytedance/sonic"
 
 	"interview-agent/internal/console"
+	"interview-agent/internal/const"
 )
 
 func generateDataset(manifestPath, datasetPath string, targetCount int) error {
@@ -60,7 +61,7 @@ func generateDataset(manifestPath, datasetPath string, targetCount int) error {
 
 			difficulty := entry.Difficulty
 			if difficulty == "" {
-				difficulty = "medium"
+				difficulty = string(consts.DifficultyMedium)
 			}
 
 			samples = append(samples, EvalSample{

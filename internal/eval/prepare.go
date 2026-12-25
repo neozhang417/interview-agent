@@ -13,6 +13,7 @@ import (
 
 	"interview-agent/internal/config"
 	"interview-agent/internal/console"
+	"interview-agent/internal/const"
 	"interview-agent/internal/entity"
 	"interview-agent/internal/loader"
 )
@@ -76,12 +77,12 @@ func prepareIndex(ctx context.Context, questionsDir, manifestPath string) error 
 			continue
 		}
 		if len(allEntries) == 0 {
-			if err := milvusStore.DeleteByUserID(ctx, evalUserID); err != nil {
+			if err := milvusStore.DeleteByUserID(ctx, consts.EvalUserID); err != nil {
 				return err
 			}
 		}
 		entries := assignIDs(result.Questions, topicPrefix, baseName, topicCounter[topicPrefix])
-		if err := milvusStore.LoadParsedQuestions(ctx, evalUserID, baseName, result.Questions); err != nil {
+		if err := milvusStore.LoadParsedQuestions(ctx, consts.EvalUserID, baseName, result.Questions); err != nil {
 			return err
 		}
 		topicCounter[topicPrefix] += len(entries)

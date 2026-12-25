@@ -11,6 +11,7 @@ import (
 	"interview-agent/internal/cli"
 	"interview-agent/internal/config"
 	"interview-agent/internal/console"
+	"interview-agent/internal/const"
 	"interview-agent/internal/eval"
 	"interview-agent/internal/graph"
 	"interview-agent/internal/loader"
@@ -20,8 +21,6 @@ import (
 	"interview-agent/internal/storage/mysql"
 	"interview-agent/internal/storage/redis"
 )
-
-const onlineTopK = 10
 
 // Run 默认进入聊天模式。帮助、题库导入和评估均无需启动完整服务。
 func Run(ctx context.Context, args []string) error {
@@ -72,7 +71,7 @@ func runInteractive(ctx context.Context, command string) error {
 	}
 	defer mysqlStore.Close()
 
-	milvusStore, err := config.NewMilvusStore(ctx, cfg, onlineTopK)
+	milvusStore, err := config.NewMilvusStore(ctx, cfg, consts.OnlineTopK)
 	if err != nil {
 		return err
 	}
@@ -89,7 +88,7 @@ func runInteractive(ctx context.Context, command string) error {
 		ChatModel:    chatModel,
 		Store:        storage.NewCombinedStore(redisStore, mysqlStore),
 		MilvusStore:  milvusStore,
-		BM25Manager:  rag.NewBM25Manager(onlineTopK),
+		BM25Manager:  rag.NewBM25Manager(consts.OnlineTopK),
 		MySQLStore:   mysqlStore,
 		RerankerType: cfg.LLM.RerankerType,
 		RerankModel:  cfg.LLM.RerankModel,

@@ -11,9 +11,6 @@ import (
 	"interview-agent/internal/console"
 )
 
-// evalUserID 评估专用 userID，和业务用户隔离
-const evalUserID = "eval_user"
-
 // Run 先解析参数，生成数据集和查看帮助时无需连接模型或数据库。
 func Run(ctx context.Context, args []string) error {
 	fs := flag.NewFlagSet("eval", flag.ContinueOnError)

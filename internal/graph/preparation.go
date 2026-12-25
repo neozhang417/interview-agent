@@ -7,6 +7,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"interview-agent/internal/const"
 	imodel "interview-agent/internal/entity"
 )
 
@@ -15,7 +16,7 @@ func (o *Orchestrator) nodeJDAnalysis(ctx context.Context, ic *interviewCtx) err
 	ic.session = &imodel.Session{
 		ID:        uuid.New().String(),
 		UserID:    ic.userID,
-		Status:    imodel.StatusInit,
+		Status:    consts.StatusInit,
 		CreatedAt: time.Now(),
 	}
 
@@ -27,7 +28,7 @@ func (o *Orchestrator) nodeJDAnalysis(ctx context.Context, ic *interviewCtx) err
 	}
 	ic.jdAnalysis = jdAnalysis
 	ic.session.JDAnalysis = jdAnalysis
-	ic.session.Status = imodel.StatusJDAnalyzed
+	ic.session.Status = consts.StatusJDAnalyzed
 
 	ic.cb.OnStageChange("jd_analysis_done", fmt.Sprintf("JD 分析完成：%s - %s", jdAnalysis.Position, jdAnalysis.ExperienceLevel))
 	return nil
@@ -46,7 +47,7 @@ func (o *Orchestrator) nodeResumeMatch(ctx context.Context, ic *interviewCtx) er
 	}
 	ic.matchResult = matchResult
 	ic.session.MatchResult = matchResult
-	ic.session.Status = imodel.StatusResumeMatched
+	ic.session.Status = consts.StatusResumeMatched
 
 	ic.cb.OnStageChange("resume_match_done", fmt.Sprintf("简历匹配完成，综合匹配度：%.0f%%", matchResult.OverallScore))
 	return nil

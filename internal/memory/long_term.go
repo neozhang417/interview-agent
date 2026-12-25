@@ -6,12 +6,8 @@ import (
 	"sync"
 	"time"
 
+	"interview-agent/internal/const"
 	"interview-agent/internal/entity"
-)
-
-const (
-	weakPointMaxAge = 30 * 24 * time.Hour // 薄弱点超过 30 天自动淘汰
-	weakPointTopN   = 10                  // 出题时只取最弱的 Top N
 )
 
 // LongTermMemory 长期记忆：管理用户画像和面试历史
@@ -158,7 +154,7 @@ func (m *LongTermMemory) GetWeakPoints(ctx context.Context, userID string) []ent
 	// 过滤掉超过 30 天的过期薄弱点
 	var active []entity.WeakPoint
 	for _, wp := range profile.WeakPoints {
-		if now.Sub(wp.LastSeen) <= weakPointMaxAge {
+		if now.Sub(wp.LastSeen) <= consts.WeakPointMaxAge {
 			active = append(active, wp)
 		}
 	}
@@ -169,8 +165,8 @@ func (m *LongTermMemory) GetWeakPoints(ctx context.Context, userID string) []ent
 	})
 
 	// 只返回 Top N
-	if len(active) > weakPointTopN {
-		active = active[:weakPointTopN]
+	if len(active) > consts.WeakPointTopN {
+		active = active[:consts.WeakPointTopN]
 	}
 
 	return active

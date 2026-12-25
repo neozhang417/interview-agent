@@ -8,6 +8,7 @@ import (
 
 	"github.com/cloudwego/eino/schema"
 
+	"interview-agent/internal/const"
 	imodel "interview-agent/internal/entity"
 )
 
@@ -55,7 +56,7 @@ func (o *Orchestrator) nodeQuestionPlan(ctx context.Context, ic *interviewCtx) e
 
 		for i, dir := range dirPlan.Directions {
 			// experience 和 design 类不从题库检索，直接交给 LLM
-			if dir.Type != "basic" {
+			if dir.Type != consts.QuestionTypeBasic {
 				unmatchedDirs = append(unmatchedDirs, dir)
 				continue
 			}
@@ -161,11 +162,11 @@ func (o *Orchestrator) nodeQuestionPlan(ctx context.Context, ic *interviewCtx) e
 	var basicCount, expCount, designCount int
 	for _, q := range allQuestions {
 		switch q.Type {
-		case "basic":
+		case consts.QuestionTypeBasic:
 			basicCount++
-		case "experience":
+		case consts.QuestionTypeExperience:
 			expCount++
-		case "design":
+		case consts.QuestionTypeDesign:
 			designCount++
 		}
 	}
@@ -177,7 +178,7 @@ func (o *Orchestrator) nodeQuestionPlan(ctx context.Context, ic *interviewCtx) e
 	}
 	ic.plan = plan
 	ic.session.QuestionPlan = plan
-	ic.session.Status = imodel.StatusPlanned
+	ic.session.Status = consts.StatusPlanned
 
 	ic.cb.OnStageChange("question_plan_done", fmt.Sprintf("出题计划完成，共 %d 道题（基础%d/经历%d/设计%d）",
 		plan.TotalQuestions, basicCount, expCount, designCount))

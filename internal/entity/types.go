@@ -1,7 +1,11 @@
 // Package entity 定义 InterviewAgent 系统的核心数据模型
 package entity
 
-import "time"
+import (
+	"time"
+
+	"interview-agent/internal/const"
+)
 
 // ============================================================
 // JD 分析相关
@@ -139,25 +143,16 @@ type PlannedQuestion struct {
 // 面试过程相关
 // ============================================================
 
-// DifficultyLevel 难度等级
-type DifficultyLevel string
-
-const (
-	DifficultyEasy   DifficultyLevel = "easy"
-	DifficultyMedium DifficultyLevel = "medium"
-	DifficultyHard   DifficultyLevel = "hard"
-)
-
 // InterviewState 面试过程状态
 type InterviewState struct {
-	SessionID         string          `json:"session_id"`
-	CurrentQuestion   int             `json:"current_question"`   // 当前第几题
-	TotalQuestions    int             `json:"total_questions"`    // 总题数
-	CurrentDifficulty DifficultyLevel `json:"current_difficulty"` // 当前难度
-	ConsecutiveRight  int             `json:"consecutive_right"`  // 连续答对
-	ConsecutiveWrong  int             `json:"consecutive_wrong"`  // 连续答错
-	QAHistory         []QAPair        `json:"qa_history"`         // 问答历史
-	CandidateProfile  string          `json:"candidate_profile"`  // 候选人动态画像（面试过程中实时更新）
+	SessionID         string                 `json:"session_id"`
+	CurrentQuestion   int                    `json:"current_question"`   // 当前第几题
+	TotalQuestions    int                    `json:"total_questions"`    // 总题数
+	CurrentDifficulty consts.DifficultyLevel `json:"current_difficulty"` // 当前难度
+	ConsecutiveRight  int                    `json:"consecutive_right"`  // 连续答对
+	ConsecutiveWrong  int                    `json:"consecutive_wrong"`  // 连续答错
+	QAHistory         []QAPair               `json:"qa_history"`         // 问答历史
+	CandidateProfile  string                 `json:"candidate_profile"`  // 候选人动态画像（面试过程中实时更新）
 }
 
 // QAPair 单次问答记录
@@ -240,30 +235,16 @@ type Resource struct {
 
 // Session 面试会话
 type Session struct {
-	ID             string             `json:"id"`
-	UserID         string             `json:"user_id"`
-	JDAnalysis     *JDAnalysis        `json:"jd_analysis"`
-	Resume         *Resume            `json:"resume"`
-	MatchResult    *ResumeMatchResult `json:"match_result"`
-	QuestionPlan   *QuestionPlan      `json:"question_plan"`
-	InterviewState *InterviewState    `json:"interview_state"`
-	Report         *EvaluationReport  `json:"report"`
-	ReviewPlan     *ReviewPlan        `json:"review_plan"`
-	Status         SessionStatus      `json:"status"`
-	CreatedAt      time.Time          `json:"created_at"`
-	UpdatedAt      time.Time          `json:"updated_at"`
+	ID             string               `json:"id"`
+	UserID         string               `json:"user_id"`
+	JDAnalysis     *JDAnalysis          `json:"jd_analysis"`
+	Resume         *Resume              `json:"resume"`
+	MatchResult    *ResumeMatchResult   `json:"match_result"`
+	QuestionPlan   *QuestionPlan        `json:"question_plan"`
+	InterviewState *InterviewState      `json:"interview_state"`
+	Report         *EvaluationReport    `json:"report"`
+	ReviewPlan     *ReviewPlan          `json:"review_plan"`
+	Status         consts.SessionStatus `json:"status"`
+	CreatedAt      time.Time            `json:"created_at"`
+	UpdatedAt      time.Time            `json:"updated_at"`
 }
-
-// SessionStatus 会话状态
-type SessionStatus string
-
-const (
-	StatusInit          SessionStatus = "init"           // 初始化
-	StatusJDAnalyzed    SessionStatus = "jd_analyzed"    // JD已分析
-	StatusResumeMatched SessionStatus = "resume_matched" // 简历已匹配
-	StatusPlanned       SessionStatus = "planned"        // 已出题
-	StatusInterviewing  SessionStatus = "interviewing"   // 面试中
-	StatusTerminated    SessionStatus = "terminated"     // 用户主动终止
-	StatusEvaluated     SessionStatus = "evaluated"      // 已评估
-	StatusCompleted     SessionStatus = "completed"      // 已完成
-)

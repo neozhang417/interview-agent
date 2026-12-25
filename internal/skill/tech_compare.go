@@ -9,6 +9,7 @@ import (
 	"github.com/cloudwego/eino/schema"
 
 	"interview-agent/common"
+	"interview-agent/internal/const"
 	"interview-agent/internal/rag"
 )
 
@@ -73,20 +74,7 @@ func (t *TechCompareSkill) handleStart(ctx context.Context, input string, existi
 		ragSection = fmt.Sprintf("\n\n以下是从题库检索到的相关参考资料，请参考确保对比内容准确：\n%s", ragContext)
 	}
 
-	prompt := fmt.Sprintf(`用户想了解：%s
-
-请生成一份结构化的技术对比分析，包含以下三部分：
-
-**第一部分：多维度对比表**
-用 Markdown 表格展示，维度包括但不限于：设计理念、性能特点、适用场景、优缺点。
-
-**第二部分：选型建议**
-针对 2-3 个常见场景给出具体的选型建议。
-
-**第三部分：面试加分话术**
-给一段 50 字左右的面试回答示例，体现对两者的深入理解。
-
-请直接输出 Markdown 格式内容。%s`, input, ragSection)
+	prompt := fmt.Sprintf(consts.TechComparePrompt, input, ragSection)
 
 	resp, err := t.chatModel.Generate(ctx, []*schema.Message{schema.UserMessage(prompt)})
 	if err != nil {
@@ -124,13 +112,7 @@ func (t *TechCompareSkill) handleAdvising(ctx context.Context, input string, sta
 
 	analysis, _ := state.Data["analysis"].(string)
 
-	prompt := fmt.Sprintf(`基于之前的技术对比分析：
-%s
-
-用户描述了自己的具体场景：
-%s
-
-请给出针对这个具体场景的选型建议（3-5 句话），说明推荐哪个方案以及原因。`, analysis, input)
+	prompt := fmt.Sprintf(consts.TechCompareFollowUpPrompt, analysis, input)
 
 	resp, err := t.chatModel.Generate(ctx, []*schema.Message{schema.UserMessage(prompt)})
 	if err != nil {
@@ -159,7 +141,7 @@ func (t *TechCompareSkill) finish(state *SkillState) (*SkillResponse, error) {
 // fetchRAGContext 从 RAG 检索相关参考资料（按用户隔离）
 func (t *TechCompareSkill) fetchRAGContext(ctx context.Context, topic string, userID string) string {
 	if userID == "" {
-		userID = "default_user"
+		userID = consts.DefaultUserID
 	}
 
 	var docs []*schema.Document

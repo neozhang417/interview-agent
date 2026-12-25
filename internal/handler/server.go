@@ -13,6 +13,7 @@ import (
 
 	"interview-agent/internal/agent"
 	"interview-agent/internal/auth"
+	"interview-agent/internal/const"
 	"interview-agent/internal/graph"
 	"interview-agent/internal/skill"
 	"interview-agent/internal/storage/redis"
@@ -125,7 +126,7 @@ func (s *Server) handleWebSocket(w http.ResponseWriter, r *http.Request) {
 		}
 		userID = username
 	} else {
-		userID = "default_user"
+		userID = consts.DefaultUserID
 	}
 
 	s.sessions.Add(1)

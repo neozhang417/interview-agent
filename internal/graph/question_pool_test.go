@@ -3,6 +3,7 @@ package graph
 import (
 	"testing"
 
+	"interview-agent/internal/const"
 	imodel "interview-agent/internal/entity"
 )
 
@@ -20,13 +21,13 @@ func TestNewQuestionPool_Bucketing(t *testing.T) {
 		q("x2", "unknown"), // 非法难度 → medium
 	})
 
-	if got := len(pool.buckets[imodel.DifficultyEasy]); got != 1 {
+	if got := len(pool.buckets[consts.DifficultyEasy]); got != 1 {
 		t.Errorf("easy 桶应为 1，实际 %d", got)
 	}
-	if got := len(pool.buckets[imodel.DifficultyMedium]); got != 3 {
+	if got := len(pool.buckets[consts.DifficultyMedium]); got != 3 {
 		t.Errorf("medium 桶应为 3（含空与非法难度），实际 %d", got)
 	}
-	if got := len(pool.buckets[imodel.DifficultyHard]); got != 1 {
+	if got := len(pool.buckets[consts.DifficultyHard]); got != 1 {
 		t.Errorf("hard 桶应为 1，实际 %d", got)
 	}
 	if pool.remain != 5 {
@@ -40,11 +41,11 @@ func TestNext_PrefersTargetDifficulty(t *testing.T) {
 		q("e1", "easy"), q("m1", "medium"), q("h1", "hard"),
 	})
 
-	got, ok := pool.next(imodel.DifficultyHard)
+	got, ok := pool.next(consts.DifficultyHard)
 	if !ok || got.ID != "h1" {
 		t.Fatalf("目标 hard 应取 h1，实际 ok=%v id=%s", ok, got.ID)
 	}
-	got, ok = pool.next(imodel.DifficultyEasy)
+	got, ok = pool.next(consts.DifficultyEasy)
 	if !ok || got.ID != "e1" {
 		t.Fatalf("目标 easy 应取 e1，实际 ok=%v id=%s", ok, got.ID)
 	}
@@ -53,7 +54,7 @@ func TestNext_PrefersTargetDifficulty(t *testing.T) {
 // TestNext_InvalidTargetFallsBackToMedium 传入非法目标难度时，按 medium 的回退顺序取题。
 func TestNext_InvalidTargetFallsBackToMedium(t *testing.T) {
 	pool := newQuestionPool([]imodel.PlannedQuestion{q("m", "medium")})
-	got, ok := pool.next(imodel.DifficultyLevel("bogus"))
+	got, ok := pool.next(consts.DifficultyLevel("bogus"))
 	if !ok || got.ID != "m" {
 		t.Fatalf("非法目标难度应按 medium 回退顺序取到 m，实际 ok=%v id=%s", ok, got.ID)
 	}
@@ -65,14 +66,14 @@ func TestNext_FallbackWhenBucketEmpty(t *testing.T) {
 	pool := newQuestionPool([]imodel.PlannedQuestion{
 		q("m1", "medium"), q("m2", "medium"),
 	})
-	got, ok := pool.next(imodel.DifficultyHard)
+	got, ok := pool.next(consts.DifficultyHard)
 	if !ok || got.ID != "m1" {
 		t.Fatalf("hard 桶空应回退 medium 取 m1，实际 ok=%v id=%s", ok, got.ID)
 	}
 
 	// 只有 easy 题，要 hard 时回退顺序 hard→medium→easy，应取 easy。
 	pool2 := newQuestionPool([]imodel.PlannedQuestion{q("e1", "easy")})
-	got, ok = pool2.next(imodel.DifficultyHard)
+	got, ok = pool2.next(consts.DifficultyHard)
 	if !ok || got.ID != "e1" {
 		t.Fatalf("hard 桶空、仅 easy 应取 e1，实际 ok=%v id=%s", ok, got.ID)
 	}
@@ -84,7 +85,7 @@ func TestNext_BucketOrderPreserved(t *testing.T) {
 		q("m1", "medium"), q("m2", "medium"), q("m3", "medium"),
 	})
 	for _, want := range []string{"m1", "m2", "m3"} {
-		got, ok := pool.next(imodel.DifficultyMedium)
+		got, ok := pool.next(consts.DifficultyMedium)
 		if !ok || got.ID != want {
 			t.Fatalf("应按 FIFO 取 %s，实际 ok=%v id=%s", want, ok, got.ID)
 		}
@@ -101,7 +102,7 @@ func TestPool_DrainsExactlyOnce(t *testing.T) {
 	seen := map[string]int{}
 	count := 0
 	for !pool.empty() {
-		got, ok := pool.next(imodel.DifficultyMedium)
+		got, ok := pool.next(consts.DifficultyMedium)
 		if !ok {
 			t.Fatal("题池非空却取不到题")
 		}
@@ -119,7 +120,7 @@ func TestPool_DrainsExactlyOnce(t *testing.T) {
 			t.Errorf("题 %s 被取 %d 次，应为 1 次", item.ID, seen[item.ID])
 		}
 	}
-	if _, ok := pool.next(imodel.DifficultyMedium); ok {
+	if _, ok := pool.next(consts.DifficultyMedium); ok {
 		t.Error("题池取空后 next 应返回 ok=false")
 	}
 }
@@ -136,13 +137,13 @@ func TestPool_EasyBucketSustainsConsecutiveLows(t *testing.T) {
 
 	// 持续答不好 → 一直要 easy，应能连续取到 5 道 easy
 	for i := 0; i < 5; i++ {
-		got, ok := pool.next(imodel.DifficultyEasy)
+		got, ok := pool.next(consts.DifficultyEasy)
 		if !ok || got.Difficulty != "easy" {
 			t.Fatalf("第 %d 次要 easy 应仍取到 easy，实际 ok=%v difficulty=%s", i+1, ok, got.Difficulty)
 		}
 	}
 	// 第 6 次 easy 档已空，才就近回退到 medium
-	got, ok := pool.next(imodel.DifficultyEasy)
+	got, ok := pool.next(consts.DifficultyEasy)
 	if !ok || got.Difficulty != "medium" {
 		t.Fatalf("easy 档耗尽后应回退 medium，实际 ok=%v difficulty=%s", ok, got.Difficulty)
 	}
@@ -157,23 +158,23 @@ func TestPool_DifficultyAdjustmentScenario(t *testing.T) {
 	})
 
 	// 初始 medium → 取 m1
-	if got, _ := pool.next(imodel.DifficultyMedium); got.ID != "m1" {
+	if got, _ := pool.next(consts.DifficultyMedium); got.ID != "m1" {
 		t.Fatalf("第1题应为 m1，实际 %s", got.ID)
 	}
 	// 答得好，升 hard → 取 h1
-	if got, _ := pool.next(imodel.DifficultyHard); got.ID != "h1" {
+	if got, _ := pool.next(consts.DifficultyHard); got.ID != "h1" {
 		t.Fatalf("第2题应为 h1，实际 %s", got.ID)
 	}
 	// 又答得好，保持 hard → 取 h2
-	if got, _ := pool.next(imodel.DifficultyHard); got.ID != "h2" {
+	if got, _ := pool.next(consts.DifficultyHard); got.ID != "h2" {
 		t.Fatalf("第3题应为 h2，实际 %s", got.ID)
 	}
 	// 答错，降 medium → 取 m2
-	if got, _ := pool.next(imodel.DifficultyMedium); got.ID != "m2" {
+	if got, _ := pool.next(consts.DifficultyMedium); got.ID != "m2" {
 		t.Fatalf("第4题应为 m2，实际 %s", got.ID)
 	}
 	// 又答错，降 easy → 取 e1
-	if got, _ := pool.next(imodel.DifficultyEasy); got.ID != "e1" {
+	if got, _ := pool.next(consts.DifficultyEasy); got.ID != "e1" {
 		t.Fatalf("第5题应为 e1，实际 %s", got.ID)
 	}
 }

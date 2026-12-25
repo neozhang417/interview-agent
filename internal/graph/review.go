@@ -10,6 +10,7 @@ import (
 	"github.com/cloudwego/eino/schema"
 
 	"interview-agent/internal/agent"
+	"interview-agent/internal/const"
 	imodel "interview-agent/internal/entity"
 )
 
@@ -100,7 +101,7 @@ func (o *Orchestrator) nodeEvaluation(ctx context.Context, ic *interviewCtx) err
 		ic.cb.OnStageChange("evaluation", fmt.Sprintf("面试提前终止，正在基于已完成的 %d 道题生成评估报告...", len(state.QAHistory)))
 	} else {
 		ic.cb.OnStageChange("evaluation", "正在生成评估报告...")
-		ic.session.Status = imodel.StatusEvaluated
+		ic.session.Status = consts.StatusEvaluated
 	}
 
 	report, err := o.evaluator.Evaluate(ctx, state, ic.jdAnalysis.Position, ic.resume.Name, ic.userTerminated)
@@ -124,7 +125,7 @@ func (o *Orchestrator) nodeReviewPlan(ctx context.Context, ic *interviewCtx) err
 		return err
 	}
 	ic.session.ReviewPlan = reviewPlan
-	ic.session.Status = imodel.StatusCompleted
+	ic.session.Status = consts.StatusCompleted
 	ic.session.UpdatedAt = time.Now()
 
 	planMD := agent.FormatReviewPlan(reviewPlan)

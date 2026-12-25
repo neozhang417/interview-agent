@@ -5,6 +5,7 @@ import (
 	"testing"
 	"unicode/utf8"
 
+	"interview-agent/internal/const"
 	imodel "interview-agent/internal/entity"
 )
 
@@ -25,7 +26,7 @@ func TestRenderInterviewerPrompt(t *testing.T) {
 	state := &imodel.InterviewState{
 		CurrentQuestion:   3,
 		TotalQuestions:    12,
-		CurrentDifficulty: imodel.DifficultyMedium,
+		CurrentDifficulty: consts.DifficultyMedium,
 	}
 	position := "Go 后端（100% 远程）"
 	got, err := renderInterviewerPrompt(state, position)

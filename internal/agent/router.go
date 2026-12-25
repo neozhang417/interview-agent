@@ -4,18 +4,7 @@ import (
 	"strings"
 
 	"interview-agent/common"
-)
-
-// Intent 用户意图类型
-type Intent string
-
-const (
-	IntentStartInterview Intent = "start_interview" // 开始面试
-	IntentUploadResume   Intent = "upload_resume"   // 上传简历
-	IntentUploadJD       Intent = "upload_jd"       // 上传/输入 JD
-	IntentViewHistory    Intent = "view_history"    // 查看历史
-	IntentSkill          Intent = "skill"           // 触发 Skill 技能
-	IntentChat           Intent = "chat"            // 日常聊天
+	"interview-agent/internal/const"
 )
 
 // IntentRouter 意图路由器，基于规则判断用户意图
@@ -41,10 +30,10 @@ var historyTriggers = []string{
 
 // Route 根据用户输入和系统状态判断意图
 // isInterviewing: 当前是否在面试中（如果是，所有输入都当作面试回答）
-func (r *IntentRouter) Route(input string, isInterviewing bool) Intent {
+func (r *IntentRouter) Route(input string, isInterviewing bool) consts.Intent {
 	// 面试进行中：所有输入都走面试流程
 	if isInterviewing {
-		return IntentStartInterview
+		return consts.IntentStartInterview
 	}
 
 	trimmed := strings.TrimSpace(input)
@@ -52,20 +41,20 @@ func (r *IntentRouter) Route(input string, isInterviewing bool) Intent {
 
 	// 岗位链接可以带有文件扩展名，优先按 URL 处理。
 	if common.IsURL(lower) {
-		return IntentUploadJD
+		return consts.IntentUploadJD
 	}
 	if common.IsFilePath(trimmed) {
-		return IntentUploadResume
+		return consts.IntentUploadResume
 	}
 
 	// 关键词匹配
 	if common.ContainsAny(lower, interviewTriggers) {
-		return IntentStartInterview
+		return consts.IntentStartInterview
 	}
 	if common.ContainsAny(lower, historyTriggers) {
-		return IntentViewHistory
+		return consts.IntentViewHistory
 	}
 
 	// 默认走聊天
-	return IntentChat
+	return consts.IntentChat
 }

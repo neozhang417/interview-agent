@@ -6,10 +6,9 @@ import (
 
 	"github.com/cloudwego/eino/components/retriever"
 	"github.com/cloudwego/eino/schema"
-)
 
-// RRFConstant RRF 融合算法的常数 k，默认 60
-const RRFConstant = 60
+	"interview-agent/internal/const"
+)
 
 // MultiRetriever 多路召回融合检索器，使用 RRF（Reciprocal Rank Fusion）算法
 type MultiRetriever struct {
@@ -26,7 +25,7 @@ func NewMultiRetriever(retrievers []retriever.Retriever, topK int) *MultiRetriev
 	return &MultiRetriever{
 		retrievers: retrievers,
 		topK:       topK,
-		k:          RRFConstant,
+		k:          consts.RRFConstant,
 	}
 }
 

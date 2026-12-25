@@ -8,6 +8,7 @@ import (
 
 	"github.com/bytedance/sonic"
 
+	"interview-agent/internal/const"
 	"interview-agent/internal/entity"
 	"interview-agent/internal/rag"
 )
@@ -36,11 +37,11 @@ func TestOfflineDatasetAndManifest(t *testing.T) {
 	if err != nil || len(samples) != 2 || samples[0].RelevantDocIDs[0] != questions[0].ID || samples[0].Query != "Go channel" {
 		t.Fatalf("samples=%+v err=%v", samples, err)
 	}
-	idx := rag.NewBM25Manager(evalTopK)
+	idx := rag.NewBM25Manager(consts.EvalTopK)
 	if err := loadBM25FromManifest(idx, manifest); err != nil {
 		t.Fatal(err)
 	}
-	docs, err := idx.Retrieve(t.Context(), evalUserID, "Go")
+	docs, err := idx.Retrieve(t.Context(), consts.EvalUserID, "Go")
 	if err != nil || len(docs) != 1 || docs[0].ID != questions[0].ID {
 		t.Fatalf("docs=%v err=%v", docs, err)
 	}

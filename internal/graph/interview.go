@@ -11,6 +11,7 @@ import (
 
 	"github.com/cloudwego/eino/compose"
 
+	"interview-agent/internal/const"
 	imodel "interview-agent/internal/entity"
 )
 
@@ -26,7 +27,7 @@ func (o *Orchestrator) nodeInterview(ctx context.Context, ic *interviewCtx) erro
 	// 阶段化取题与阶段内难度调节由 stageScheduler 负责（见 stage_scheduler.go）：
 	// 每阶段从候选池按当前难度自适应抽取固定道数；进入新阶段时难度重置为 medium，不继承上一阶段。
 	sched := newStageScheduler(defaultStages, plan.Questions,
-		func(cur imodel.DifficultyLevel, consecRight, consecWrong int) imodel.DifficultyLevel {
+		func(cur consts.DifficultyLevel, consecRight, consecWrong int) consts.DifficultyLevel {
 			return o.questionPlanner.AdjustDifficulty(&imodel.InterviewState{
 				CurrentDifficulty: cur,
 				ConsecutiveRight:  consecRight,
@@ -37,11 +38,11 @@ func (o *Orchestrator) nodeInterview(ctx context.Context, ic *interviewCtx) erro
 	state := &imodel.InterviewState{
 		SessionID:         ic.session.ID,
 		TotalQuestions:    sched.totalToAsk(),
-		CurrentDifficulty: imodel.DifficultyMedium,
+		CurrentDifficulty: consts.DifficultyMedium,
 	}
 	ic.state = state
 	ic.session.InterviewState = state
-	ic.session.Status = imodel.StatusInterviewing
+	ic.session.Status = consts.StatusInterviewing
 
 	userTerminated := false
 	asked := 0
@@ -152,11 +153,11 @@ func (o *Orchestrator) nodeInterview(ctx context.Context, ic *interviewCtx) erro
 
 	// 终止时设置 session 状态（与顺序版本一致）
 	if userTerminated && len(state.QAHistory) == 0 {
-		ic.session.Status = imodel.StatusTerminated
+		ic.session.Status = consts.StatusTerminated
 		ic.session.UpdatedAt = time.Now()
 		ic.cb.OnStageChange("completed", "面试未作答即终止，不生成评估报告。")
 	} else if userTerminated {
-		ic.session.Status = imodel.StatusTerminated
+		ic.session.Status = consts.StatusTerminated
 	}
 	return nil
 }

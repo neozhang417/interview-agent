@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"interview-agent/internal/agent"
+	"interview-agent/internal/const"
 	imodel "interview-agent/internal/entity"
 )
 
@@ -16,7 +17,7 @@ func qt(typ, difficulty string) imodel.PlannedQuestion {
 // （该方法为纯函数，不依赖 chatModel，传 nil 即可）。测试用真实逻辑而非副本。
 func realAdjust() adjustFunc {
 	planner := agent.NewQuestionPlanner(nil)
-	return func(cur imodel.DifficultyLevel, consecRight, consecWrong int) imodel.DifficultyLevel {
+	return func(cur consts.DifficultyLevel, consecRight, consecWrong int) consts.DifficultyLevel {
 		return planner.AdjustDifficulty(&imodel.InterviewState{
 			CurrentDifficulty: cur,
 			ConsecutiveRight:  consecRight,
@@ -47,11 +48,11 @@ func fullCandidates() []imodel.PlannedQuestion {
 
 type askedQ struct {
 	q    imodel.PlannedQuestion
-	diff imodel.DifficultyLevel
+	diff consts.DifficultyLevel
 }
 
 // driveScheduler 跑完整场调度，scoreFn 模拟每题得分（按提问序号与目标难度）。
-func driveScheduler(s *stageScheduler, scoreFn func(n int, diff imodel.DifficultyLevel) float64) []askedQ {
+func driveScheduler(s *stageScheduler, scoreFn func(n int, diff consts.DifficultyLevel) float64) []askedQ {
 	var out []askedQ
 	for {
 		q, diff, done := s.next()
@@ -67,8 +68,8 @@ func driveScheduler(s *stageScheduler, scoreFn func(n int, diff imodel.Difficult
 	return out
 }
 
-func allCorrect(int, imodel.DifficultyLevel) float64 { return 100 }
-func allWrong(int, imodel.DifficultyLevel) float64   { return 0 }
+func allCorrect(int, consts.DifficultyLevel) float64 { return 100 }
+func allWrong(int, consts.DifficultyLevel) float64   { return 0 }
 
 // TestScheduler_TotalToAsk 实际提问总数 = 每阶段 min(askNum, 库存) 之和。
 func TestScheduler_TotalToAsk(t *testing.T) {
@@ -108,21 +109,21 @@ func TestScheduler_ResetDifficultyBetweenStages(t *testing.T) {
 	got := driveScheduler(s, allWrong) // 全程答错，basic 阶段会一路降到 easy
 
 	// basic 阶段内：连错 2 题后第 3 题应降到 easy（证明阶段内确实在降）
-	if got[2].diff != imodel.DifficultyEasy {
+	if got[2].diff != consts.DifficultyEasy {
 		t.Errorf("basic 第 3 题应降到 easy，实际 %s", got[2].diff)
 	}
 	// 进入 experience 阶段（第 9 道）：难度必须重置为 medium，而不是继承 basic 末尾的 easy
 	if got[8].q.Type != "experience" {
 		t.Fatalf("第 9 道应进入 experience 阶段，实际 %s", got[8].q.Type)
 	}
-	if got[8].diff != imodel.DifficultyMedium {
+	if got[8].diff != consts.DifficultyMedium {
 		t.Errorf("阶段切换应把难度重置为 medium，实际 %s（说明错误地继承了上一阶段）", got[8].diff)
 	}
 	// 进入 design 阶段（第 14 道）同样重置
 	if got[13].q.Type != "design" {
 		t.Fatalf("第 14 道应进入 design 阶段，实际 %s", got[13].q.Type)
 	}
-	if got[13].diff != imodel.DifficultyMedium {
+	if got[13].diff != consts.DifficultyMedium {
 		t.Errorf("design 阶段难度也应重置为 medium，实际 %s", got[13].diff)
 	}
 }

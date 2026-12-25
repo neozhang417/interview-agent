@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
-	"time"
 
 	"github.com/bytedance/sonic"
 	milvusIndexer "github.com/cloudwego/eino-ext/components/indexer/milvus"
@@ -14,13 +13,8 @@ import (
 	"github.com/cloudwego/eino/schema"
 	"github.com/milvus-io/milvus-sdk-go/v2/client"
 	"github.com/milvus-io/milvus-sdk-go/v2/entity"
-)
 
-const (
-	// CollectionName Milvus 集合名称
-	CollectionName = "interview_questions"
-	// VectorDimension 通义千问 text-embedding-v3 的向量维度
-	VectorDimension = 1024
+	"interview-agent/internal/const"
 )
 
 // milvusRow 自定义 Milvus 行结构，向量使用 []float32 匹配 FieldTypeFloatVector
@@ -67,11 +61,6 @@ type MilvusStore struct {
 	retriever retriever.Retriever
 }
 
-// milvusInitTimeout Milvus Indexer/Retriever 初始化超时时间
-// eino-ext 的 NewIndexer 会自动 LoadCollection（把数据从磁盘加载到内存），
-// Milvus standalone 重启后可能因节点 ID 变更导致 load 永久卡住，所以必须加超时。
-const milvusInitTimeout = 30 * time.Second
-
 // NewMilvusStore 创建 Milvus 向量存储
 func NewMilvusStore(ctx context.Context, addr string, embedder embedding.Embedder, topK int) (*MilvusStore, error) {
 	// 1. 创建 Milvus 客户端
@@ -81,12 +70,12 @@ func NewMilvusStore(ctx context.Context, addr string, embedder embedding.Embedde
 	if err != nil {
 		return nil, err
 	}
-	logger := slog.With("component", "milvus", "collection", CollectionName)
+	logger := slog.With("component", "milvus", "collection", consts.MilvusCollectionName)
 	logger.Info("已连接 Milvus", "addr", addr)
 
 	// 2. 创建 indexer（用于写入文档）
 	// 使用超时 context，防止 eino-ext 内部 LoadCollection 卡住
-	initCtx, cancel := context.WithTimeout(ctx, milvusInitTimeout)
+	initCtx, cancel := context.WithTimeout(ctx, consts.MilvusInitTimeout)
 	defer cancel()
 
 	type indexerResult struct {
@@ -97,11 +86,11 @@ func NewMilvusStore(ctx context.Context, addr string, embedder embedding.Embedde
 	go func() {
 		idx, err := milvusIndexer.NewIndexer(initCtx, &milvusIndexer.IndexerConfig{
 			Client:     cli,
-			Collection: CollectionName,
+			Collection: consts.MilvusCollectionName,
 			Fields: []*entity.Field{
 				entity.NewField().WithName("id").WithDataType(entity.FieldTypeVarChar).WithMaxLength(256).WithIsPrimaryKey(true),
 				entity.NewField().WithName("content").WithDataType(entity.FieldTypeVarChar).WithMaxLength(8192),
-				entity.NewField().WithName("vector").WithDataType(entity.FieldTypeFloatVector).WithDim(VectorDimension),
+				entity.NewField().WithName("vector").WithDataType(entity.FieldTypeFloatVector).WithDim(consts.VectorDimension),
 				entity.NewField().WithName("metadata").WithDataType(entity.FieldTypeJSON),
 				entity.NewField().WithName("user_id").WithDataType(entity.FieldTypeVarChar).WithMaxLength(128),
 				entity.NewField().WithName("source_file").WithDataType(entity.FieldTypeVarChar).WithMaxLength(256),
@@ -137,7 +126,7 @@ func NewMilvusStore(ctx context.Context, addr string, embedder embedding.Embedde
 
 	ret, err := milvusRetriever.NewRetriever(ctx, &milvusRetriever.RetrieverConfig{
 		Client:     cli,
-		Collection: CollectionName,
+		Collection: consts.MilvusCollectionName,
 		TopK:       topK,
 		MetricType: entity.COSINE,
 		Embedding:  embedder,
@@ -173,11 +162,10 @@ func NewMilvusStore(ctx context.Context, addr string, embedder embedding.Embedde
 
 // Store 将文档写入 Milvus（自动分批，每批最多 10 条，避免 Embedding 模型批量限制）
 func (s *MilvusStore) Store(ctx context.Context, docs []*schema.Document) ([]string, error) {
-	const batchSize = 10
 	var allIDs []string
 
-	for i := 0; i < len(docs); i += batchSize {
-		end := i + batchSize
+	for i := 0; i < len(docs); i += consts.EmbeddingBatchSize {
+		end := i + consts.EmbeddingBatchSize
 		if end > len(docs) {
 			end = len(docs)
 		}
@@ -207,7 +195,7 @@ func (s *MilvusStore) Close() error {
 // DeleteByUserID 删除指定用户的所有题目
 func (s *MilvusStore) DeleteByUserID(ctx context.Context, userID string) error {
 	expr := fmt.Sprintf(`user_id == %q`, userID)
-	if err := s.client.Delete(ctx, CollectionName, "", expr); err != nil {
+	if err := s.client.Delete(ctx, consts.MilvusCollectionName, "", expr); err != nil {
 		return err
 	}
 	slog.Info("Milvus 已删除用户的所有题目", "component", "milvus", "user_id", userID)
@@ -217,7 +205,7 @@ func (s *MilvusStore) DeleteByUserID(ctx context.Context, userID string) error {
 // DeleteBySourceFile 删除指定用户某个来源文件的题目（用于题库更新替换）
 func (s *MilvusStore) DeleteBySourceFile(ctx context.Context, userID, sourceFile string) error {
 	expr := fmt.Sprintf(`user_id == %q && source_file == %q`, userID, sourceFile)
-	if err := s.client.Delete(ctx, CollectionName, "", expr); err != nil {
+	if err := s.client.Delete(ctx, consts.MilvusCollectionName, "", expr); err != nil {
 		return err
 	}
 	slog.Info("Milvus 已删除指定文件的题目", "component", "milvus", "user_id", userID, "file", sourceFile)

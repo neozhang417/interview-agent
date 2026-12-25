@@ -10,6 +10,7 @@ import (
 	"github.com/cloudwego/eino/schema"
 
 	"interview-agent/common"
+	"interview-agent/internal/const"
 	imodel "interview-agent/internal/entity"
 )
 
@@ -36,11 +37,11 @@ func (e *Evaluator) Evaluate(ctx context.Context, state *imodel.InterviewState, 
 
 	terminatedNote := ""
 	if userTerminated {
-		terminatedNote = fmt.Sprintf("\n\n> **注意：本次面试由候选人主动终止。原计划 %d 道题，实际完成 %d 道题。请在综合评语中说明面试未完成的情况，评估仅基于已作答题目。**\n",
+		terminatedNote = fmt.Sprintf(consts.TerminatedInterviewNote,
 			state.TotalQuestions, len(state.QAHistory))
 	}
 
-	userMsg := fmt.Sprintf("## 面试信息\n- 岗位：%s\n- 候选人：%s\n- 计划题目数：%d\n- 实际完成：%d\n- 面试状态：%s%s\n\n## 面试过程\n\n%s",
+	userMsg := fmt.Sprintf(consts.EvaluateInterviewPrompt,
 		position, candidateName, state.TotalQuestions, len(state.QAHistory),
 		func() string {
 			if userTerminated {

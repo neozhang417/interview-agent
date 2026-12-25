@@ -12,11 +12,9 @@ import (
 
 	"interview-agent/internal/agent"
 	"interview-agent/internal/console"
+	"interview-agent/internal/const"
 	"interview-agent/internal/graph"
 )
-
-// UserID 是 CLI 面试和题库导入共用的本地用户。
-const UserID = "default_user"
 
 // Terminal 在整个交互期间共用一个 Scanner，避免预读的输入被丢弃。
 type Terminal struct {
@@ -54,9 +52,9 @@ func (t *Terminal) Chat(ctx context.Context) error {
 		// 面试期间由面试回调同步接管输入，结束后再恢复聊天。
 		intent := router.Route(input, false)
 		switch intent {
-		case agent.IntentStartInterview, agent.IntentUploadJD:
+		case consts.IntentStartInterview, consts.IntentUploadJD:
 			var url string
-			if intent == agent.IntentUploadJD {
+			if intent == consts.IntentUploadJD {
 				url = input
 			}
 			if err := t.runInterview(ctx, url); err != nil {
@@ -66,9 +64,9 @@ func (t *Terminal) Chat(ctx context.Context) error {
 				slog.ErrorContext(ctx, "面试流程失败", "component", "cli", "error", err)
 			}
 			t.out.Info("可继续聊天，或输入「开始面试」再来一轮。\n")
-		case agent.IntentUploadResume:
+		case consts.IntentUploadResume:
 			t.out.Info("请先输入「开始面试」并提供 JD，再按提示输入简历路径。\n")
-		case agent.IntentViewHistory:
+		case consts.IntentViewHistory:
 			t.out.Info("\n[功能开发中] 查看面试历史记录功能即将上线。\n")
 		default:
 			resp, err := chat.Chat(ctx, history, input)

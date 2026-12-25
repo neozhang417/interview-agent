@@ -8,9 +8,9 @@ import (
 	"path/filepath"
 	"strings"
 
-	"interview-agent/internal/cli"
 	"interview-agent/internal/config"
 	"interview-agent/internal/console"
+	"interview-agent/internal/const"
 	"interview-agent/internal/loader"
 	"interview-agent/internal/rag"
 )
@@ -20,7 +20,7 @@ func loadData(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	store, err := config.NewMilvusStore(ctx, cfg, onlineTopK)
+	store, err := config.NewMilvusStore(ctx, cfg, consts.OnlineTopK)
 	if err != nil {
 		return err
 	}
@@ -32,7 +32,7 @@ func loadData(ctx context.Context, args []string) error {
 			return loadUnstructuredQuestions(ctx, cfg, store, path)
 		}
 		slog.Info("正在加载 JSON 题库", "component", "load_data", "file", path)
-		if err := store.LoadQuestionsFromFile(ctx, cli.UserID, path); err != nil {
+		if err := store.LoadQuestionsFromFile(ctx, consts.DefaultUserID, path); err != nil {
 			return err
 		}
 		console.Stdout.Info("加载完成！\n")
@@ -45,7 +45,7 @@ func loadData(ctx context.Context, args []string) error {
 	}
 	loaded := 0
 	for _, path := range files {
-		if err := store.LoadQuestionsFromFile(ctx, cli.UserID, path); err != nil {
+		if err := store.LoadQuestionsFromFile(ctx, consts.DefaultUserID, path); err != nil {
 			slog.Warn("题库加载失败，跳过文件", "component", "load_data", "file", path, "error", err)
 			continue
 		}
@@ -95,7 +95,7 @@ func loadUnstructuredQuestions(ctx context.Context, cfg *config.Config, milvusSt
 
 	// 5. 写入 Milvus
 	slog.Info("正在写入 Milvus", "component", "load_data", "questions", result.Success)
-	if err := milvusStore.LoadParsedQuestions(ctx, cli.UserID, "cli_import", result.Questions); err != nil {
+	if err := milvusStore.LoadParsedQuestions(ctx, consts.DefaultUserID, "cli_import", result.Questions); err != nil {
 		return err
 	}
 	console.Stdout.Info(fmt.Sprintf("题库导入完成！成功录入 %d 道题目\n", result.Success))

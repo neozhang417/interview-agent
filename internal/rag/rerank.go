@@ -13,19 +13,9 @@ import (
 	"github.com/bytedance/sonic"
 	"github.com/cloudwego/eino/components/model"
 	"github.com/cloudwego/eino/schema"
+
+	"interview-agent/internal/const"
 )
-
-const rerankPrompt = `你是一个文档相关性排序专家。请根据用户查询，对以下【全部】候选文档按相关性从高到低重新排序。
-
-重要规则：必须包含上面所有候选文档的 ID，不要丢弃、不要过滤掉任何文档，只调整它们的先后顺序——把与查询最相关的排在最前面，不太相关的排在后面。
-
-用户查询：%s
-
-候选文档：
-%s
-
-请输出重排序后的【完整】文档 ID 列表（JSON 数组格式，从最相关到最不相关，必须包含上面出现的每一个文档 ID），只输出 JSON 数组，不要输出其他内容。
-示例输出：["doc_3", "doc_1", "doc_2"]`
 
 // Reranker 基于 LLM 的重排序器
 type Reranker struct {
@@ -67,7 +57,7 @@ func (r *Reranker) Rerank(ctx context.Context, query string, docs []*schema.Docu
 		docsText += fmt.Sprintf("[%s] %s\n", id, content)
 	}
 
-	prompt := fmt.Sprintf(rerankPrompt, query, docsText)
+	prompt := fmt.Sprintf(consts.RerankPrompt, query, docsText)
 	messages := []*schema.Message{
 		schema.UserMessage(prompt),
 	}
@@ -155,16 +145,13 @@ type RerankStrategy interface {
 	Rerank(ctx context.Context, query string, docs []*schema.Document) ([]*schema.Document, error)
 }
 
-// rerankEndpoint DashScope 文本排序（cross-encoder）原生 API 地址。
-const rerankEndpoint = "https://dashscope.aliyuncs.com/api/v1/services/rerank/text-rerank/text-rerank"
-
 // CrossEncoderReranker 基于 DashScope gte-rerank 专用重排模型（cross-encoder）。
 // Go 生态无现成 SDK，这里直接调用 DashScope 原生 rerank HTTP API。
 type CrossEncoderReranker struct {
 	apiKey     string
 	model      string
 	topK       int
-	endpoint   string // 默认 rerankEndpoint，可在测试中替换为 mock server
+	endpoint   string // 默认 consts.RerankEndpoint，可在测试中替换为 mock server
 	httpClient *http.Client
 }
 
@@ -181,7 +168,7 @@ func NewCrossEncoderReranker(apiKey, model string, topK int) *CrossEncoderRerank
 		apiKey:     apiKey,
 		model:      model,
 		topK:       topK,
-		endpoint:   rerankEndpoint,
+		endpoint:   consts.RerankEndpoint,
 		httpClient: &http.Client{Timeout: 30 * time.Second},
 	}
 }

@@ -8,6 +8,7 @@ import (
 	"unicode/utf8"
 
 	"interview-agent/internal/agent"
+	"interview-agent/internal/const"
 	"interview-agent/internal/graph"
 )
 
@@ -50,7 +51,7 @@ func (t *Terminal) runInterview(ctx context.Context, url string) error {
 	t.out.Info("\n面试准备中，请稍候...\n")
 
 	orchestrator := graph.NewOrchestrator(&t.deps)
-	_, err = orchestrator.RunInterview(ctx, jd, resume, UserID, t.callbacks())
+	_, err = orchestrator.RunInterview(ctx, jd, resume, consts.DefaultUserID, t.callbacks())
 	return err
 }
 
