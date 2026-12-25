@@ -11,7 +11,7 @@ import (
 	"github.com/cloudwego/eino/compose"
 
 	"interview-agent/internal/agent"
-	imodel "interview-agent/internal/entity"
+	"interview-agent/internal/entity"
 	"interview-agent/internal/mcp"
 	"interview-agent/internal/memory"
 	"interview-agent/internal/rag"
@@ -112,7 +112,7 @@ type InterviewCallbacks struct {
 	OnQuestionStart func(questionNum int)                 // 流式提问开始
 	OnQuestionDelta func(delta string)                    // 流式提问增量
 	OnQuestion      func(questionNum int, content string) // 完整题目（流式结束后仍会发送）
-	OnScore         func(score *agent.AnswerScore)
+	OnScore         func(score *entity.AnswerScore)
 	OnReport        func(report string)
 	OnReviewPlan    func(plan string)
 	GetUserAnswer   func() (string, error)
@@ -126,13 +126,13 @@ type interviewCtx struct {
 	userID     string
 	cb         *InterviewCallbacks
 
-	session        *imodel.Session
-	jdAnalysis     *imodel.JDAnalysis
-	resume         *imodel.Resume
-	matchResult    *imodel.ResumeMatchResult
-	plan           *imodel.QuestionPlan
-	state          *imodel.InterviewState
-	report         *imodel.EvaluationReport
+	session        *entity.Session
+	jdAnalysis     *entity.JDAnalysis
+	resume         *entity.Resume
+	matchResult    *entity.ResumeMatchResult
+	plan           *entity.QuestionPlan
+	state          *entity.InterviewState
+	report         *entity.EvaluationReport
 	userTerminated bool
 }
 
@@ -183,7 +183,7 @@ func compileInterviewGraph(ctx context.Context, ic *interviewCtx, steps []interv
 }
 
 // RunInterview 执行完整面试流程。
-func (o *Orchestrator) RunInterview(ctx context.Context, jdText string, resumeText string, userID string, cb *InterviewCallbacks) (*imodel.Session, error) {
+func (o *Orchestrator) RunInterview(ctx context.Context, jdText string, resumeText string, userID string, cb *InterviewCallbacks) (*entity.Session, error) {
 	ic := &interviewCtx{jdText: jdText, resumeText: resumeText, userID: userID, cb: cb}
 	runnable, err := compileInterviewGraph(ctx, ic, o.steps())
 	if err != nil {

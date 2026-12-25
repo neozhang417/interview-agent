@@ -12,7 +12,7 @@ import (
 	"github.com/cloudwego/eino/compose"
 
 	"interview-agent/internal/const"
-	imodel "interview-agent/internal/entity"
+	"interview-agent/internal/entity"
 )
 
 // nodeInterview 阶段 4：模拟面试（含追问、动态难度调节、薄弱点更新，人在环阻塞交互）
@@ -28,14 +28,14 @@ func (o *Orchestrator) nodeInterview(ctx context.Context, ic *interviewCtx) erro
 	// 每阶段从候选池按当前难度自适应抽取固定道数；进入新阶段时难度重置为 medium，不继承上一阶段。
 	sched := newStageScheduler(defaultStages, plan.Questions,
 		func(cur consts.DifficultyLevel, consecRight, consecWrong int) consts.DifficultyLevel {
-			return o.questionPlanner.AdjustDifficulty(&imodel.InterviewState{
+			return o.questionPlanner.AdjustDifficulty(&entity.InterviewState{
 				CurrentDifficulty: cur,
 				ConsecutiveRight:  consecRight,
 				ConsecutiveWrong:  consecWrong,
 			})
 		})
 
-	state := &imodel.InterviewState{
+	state := &entity.InterviewState{
 		SessionID:         ic.session.ID,
 		TotalQuestions:    sched.totalToAsk(),
 		CurrentDifficulty: consts.DifficultyMedium,
@@ -99,7 +99,7 @@ func (o *Orchestrator) nodeInterview(ctx context.Context, ic *interviewCtx) erro
 		}
 
 		// 记录问答
-		qa := imodel.QAPair{
+		qa := entity.QAPair{
 			Question:   q,
 			UserAnswer: answer,
 			Score:      score.Score,
@@ -176,8 +176,8 @@ func (ic *interviewCtx) afterInterview(next string) *compose.GraphBranch {
 // 流式不可用或首个增量前失败时，回退到普通生成，保证面试不中断。
 func (o *Orchestrator) askQuestion(
 	ctx context.Context,
-	state *imodel.InterviewState,
-	q *imodel.PlannedQuestion,
+	state *entity.InterviewState,
+	q *entity.PlannedQuestion,
 	position string,
 	questionNum int,
 	cb *InterviewCallbacks,

@@ -13,14 +13,6 @@ import (
 	"github.com/mark3labs/mcp-go/mcp"
 )
 
-// RepoInfo 仓库信息
-type RepoInfo struct {
-	Name  string `json:"name"`
-	URL   string `json:"url"`
-	Stars int    `json:"stars"`
-	Desc  string `json:"desc"`
-}
-
 // GitHubSearcher 基于 GitHub MCP Server 的项目搜索器
 type GitHubSearcher struct {
 	client *client.Client

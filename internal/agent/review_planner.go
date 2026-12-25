@@ -18,7 +18,7 @@ import (
 
 	"interview-agent/common"
 	"interview-agent/internal/const"
-	imodel "interview-agent/internal/entity"
+	"interview-agent/internal/entity"
 	"interview-agent/internal/mcp"
 )
 
@@ -40,7 +40,7 @@ func (p *ReviewPlanner) SetGitHubSearcher(searcher *mcp.GitHubSearcher) {
 }
 
 // Plan 根据评估报告生成复习计划
-func (p *ReviewPlanner) Plan(ctx context.Context, report *imodel.EvaluationReport) (*imodel.ReviewPlan, error) {
+func (p *ReviewPlanner) Plan(ctx context.Context, report *entity.EvaluationReport) (*entity.ReviewPlan, error) {
 	reportJSON, _ := sonic.ConfigStd.MarshalIndent(report, "", "  ")
 	userMsg := fmt.Sprintf(consts.ReviewPlanPrompt, string(reportJSON))
 
@@ -61,7 +61,7 @@ func (p *ReviewPlanner) Plan(ctx context.Context, report *imodel.EvaluationRepor
 		content = resp.Content
 	}
 
-	result := &imodel.ReviewPlan{}
+	result := &entity.ReviewPlan{}
 	jsonStr := common.ExtractJSON(content)
 	if err := json.Unmarshal([]byte(jsonStr), result); err != nil {
 		return nil, err
@@ -127,7 +127,7 @@ func (p *ReviewPlanner) searchGitHubRepos(ctx context.Context, req githubSearchR
 }
 
 // FormatReviewPlan 将复习计划格式化为 Markdown
-func FormatReviewPlan(plan *imodel.ReviewPlan) string {
+func FormatReviewPlan(plan *entity.ReviewPlan) string {
 	md := "# 个性化复习计划\n\n"
 
 	md += "## 薄弱领域\n\n"

@@ -11,7 +11,7 @@ import (
 
 	"interview-agent/common"
 	"interview-agent/internal/const"
-	imodel "interview-agent/internal/entity"
+	"interview-agent/internal/entity"
 )
 
 // ResumeMatcher 简历匹配 Agent，负责分析简历与 JD 的匹配度
@@ -25,7 +25,7 @@ func NewResumeMatcher(chatModel model.BaseChatModel) *ResumeMatcher {
 }
 
 // Match 分析简历与 JD 的匹配度
-func (m *ResumeMatcher) Match(ctx context.Context, jdAnalysis *imodel.JDAnalysis, resume *imodel.Resume) (*imodel.ResumeMatchResult, error) {
+func (m *ResumeMatcher) Match(ctx context.Context, jdAnalysis *entity.JDAnalysis, resume *entity.Resume) (*entity.ResumeMatchResult, error) {
 	// 构造 JD 分析摘要
 	jdSummary := formatJDForMatching(jdAnalysis)
 	resumeSummary := formatResumeForMatching(resume)
@@ -40,7 +40,7 @@ func (m *ResumeMatcher) Match(ctx context.Context, jdAnalysis *imodel.JDAnalysis
 		return nil, err
 	}
 
-	result := &imodel.ResumeMatchResult{}
+	result := &entity.ResumeMatchResult{}
 	content := common.ExtractJSON(resp.Content)
 	if err := json.Unmarshal([]byte(content), result); err != nil {
 		return nil, err
@@ -50,13 +50,13 @@ func (m *ResumeMatcher) Match(ctx context.Context, jdAnalysis *imodel.JDAnalysis
 }
 
 // formatJDForMatching 将 JD 分析结果格式化为便于匹配的文本
-func formatJDForMatching(jd *imodel.JDAnalysis) string {
+func formatJDForMatching(jd *entity.JDAnalysis) string {
 	data, _ := sonic.ConfigStd.MarshalIndent(jd, "", "  ")
 	return string(data)
 }
 
 // formatResumeForMatching 将简历格式化为便于匹配的文本
-func formatResumeForMatching(resume *imodel.Resume) string {
+func formatResumeForMatching(resume *entity.Resume) string {
 	if resume.RawText != "" {
 		return resume.RawText
 	}

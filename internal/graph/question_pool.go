@@ -2,14 +2,14 @@ package graph
 
 import (
 	"interview-agent/internal/const"
-	imodel "interview-agent/internal/entity"
+	"interview-agent/internal/entity"
 )
 
 // questionPool 按难度分桶的题池，支持按当前难度就近取题。
 // 用于让"动态难度调节"真正生效：每答完一题，依据更新后的 CurrentDifficulty
 // 从对应难度桶里取下一道题；目标难度桶取空时就近降级/升级到最接近的非空桶。
 type questionPool struct {
-	buckets map[consts.DifficultyLevel][]imodel.PlannedQuestion
+	buckets map[consts.DifficultyLevel][]entity.PlannedQuestion
 	remain  int
 }
 
@@ -22,9 +22,9 @@ var fallbackOrder = map[consts.DifficultyLevel][]consts.DifficultyLevel{
 
 // newQuestionPool 把题目按难度分桶，桶内保持原相对顺序。
 // Difficulty 不是 easy/medium/hard 的题统一归入 medium 桶。
-func newQuestionPool(questions []imodel.PlannedQuestion) *questionPool {
+func newQuestionPool(questions []entity.PlannedQuestion) *questionPool {
 	p := &questionPool{
-		buckets: map[consts.DifficultyLevel][]imodel.PlannedQuestion{
+		buckets: map[consts.DifficultyLevel][]entity.PlannedQuestion{
 			consts.DifficultyEasy:   {},
 			consts.DifficultyMedium: {},
 			consts.DifficultyHard:   {},
@@ -48,7 +48,7 @@ func (p *questionPool) empty() bool {
 
 // next 按目标难度取下一题：优先目标难度桶，空则按 fallbackOrder 就近取。
 // 取出的题会从桶中移除。题池为空时返回 ok=false。
-func (p *questionPool) next(target consts.DifficultyLevel) (imodel.PlannedQuestion, bool) {
+func (p *questionPool) next(target consts.DifficultyLevel) (entity.PlannedQuestion, bool) {
 	order, ok := fallbackOrder[target]
 	if !ok {
 		order = fallbackOrder[consts.DifficultyMedium]
@@ -63,5 +63,5 @@ func (p *questionPool) next(target consts.DifficultyLevel) (imodel.PlannedQuesti
 		p.remain--
 		return q, true
 	}
-	return imodel.PlannedQuestion{}, false
+	return entity.PlannedQuestion{}, false
 }

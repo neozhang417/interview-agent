@@ -179,7 +179,7 @@ interview-agent/
 │   │   ├── interview.go         # 难度、会话状态和题型
 │   │   ├── defaults.go          # 默认用户、题库分段和长期记忆参数
 │   │   └── rag.go               # 检索、向量存储和重排序参数
-│   ├── entity/                  # 面试、题库、记忆和用户画像模型
+│   ├── entity/                  # 按业务主题拆分的共享模型
 │   ├── eval/                    # 离线评估命令、数据集、指标和报告
 │   ├── storage/
 │   │   ├── combined.go          # 持久化写入和缓存回填
@@ -208,6 +208,7 @@ interview-agent/
 │   │   └── question_pool.go
 │   ├── handler/                 # HTTP/WebSocket 服务与会话分发
 │   │   ├── server.go
+│   │   ├── types.go             # WebSocket 客户端和服务端消息
 │   │   ├── ws_handler.go        # 连接与消息分发
 │   │   ├── chat.go
 │   │   ├── interview.go
@@ -226,6 +227,18 @@ interview-agent/
 ├── start.sh                     # 本地一键启动（基础设施 + 后端）
 └── README.md
 ```
+
+### 结构体放在哪里
+
+先看哪些模块需要理解这份数据的业务含义。多个节点共用的执行细节仍归编排层管理。
+
+| 用途 | 放置位置 | 示例 |
+|---|---|---|
+| 面试节点或不同模块共同使用的业务数据 | [internal/entity/](internal/entity/)，按业务主题分文件，统一用 `entity.Xxx` 引用 | [interview.go](internal/entity/interview.go) 中的 `InterviewState` 和 `AnswerScore`，以及 [question.go](internal/entity/question.go) 中的 `BankQuestion` |
+| 模块独有的数据格式和协议 | 对应包的 `types.go` | [eval/types.go](internal/eval/types.go) 中的检索评估报告 `EvalReport` 和 [handler/types.go](internal/handler/types.go) 中的 `ServerMsg` |
+| 组件、配置、回调和私有辅助类型 | 与使用它们的实现放在一起 | [graph/orchestrator.go](internal/graph/orchestrator.go) 中的 `OrchestratorConfig`、`InterviewCallbacks` 和 `interviewCtx` |
+
+例如，`agent` 生成单题评分 `entity.AnswerScore`，`graph` 用它判断是否追问，并通过 `OnScore` 通知 `handler`。只有 `handler` 负责把评分转换成发给前端的 `ServerMsg`。
 
 ## 修改提示词
 

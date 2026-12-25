@@ -9,7 +9,7 @@ import (
 	"github.com/cloudwego/eino/schema"
 
 	"interview-agent/internal/const"
-	imodel "interview-agent/internal/entity"
+	"interview-agent/internal/entity"
 )
 
 // nodeQuestionPlan 阶段 2.5 + 3：读取历史薄弱点 + 出题规划（Phase1 方向 + Phase2 检索/组装）
@@ -47,8 +47,8 @@ func (o *Orchestrator) nodeQuestionPlan(ctx context.Context, ic *interviewCtx) e
 
 	// ===== 阶段 3 Phase 2：按方向检索题库 + 组装题目 =====
 	hasRAG := o.milvusStore != nil || o.bm25Manager != nil
-	var matchedQuestions []imodel.PlannedQuestion // 题库匹配到的题目（代码直接构建）
-	var unmatchedDirs []imodel.QuestionDirection  // 未匹配的方向（交给 LLM）
+	var matchedQuestions []entity.PlannedQuestion // 题库匹配到的题目（代码直接构建）
+	var unmatchedDirs []entity.QuestionDirection  // 未匹配的方向（交给 LLM）
 	matchedCount := 0
 
 	if hasRAG {
@@ -117,7 +117,7 @@ func (o *Orchestrator) nodeQuestionPlan(ctx context.Context, ic *interviewCtx) e
 					questionContent = strings.TrimSpace(questionContent[:idx])
 				}
 
-				matchedQuestions = append(matchedQuestions, imodel.PlannedQuestion{
+				matchedQuestions = append(matchedQuestions, entity.PlannedQuestion{
 					ID:         fmt.Sprintf("q%d", i+1),
 					Content:    questionContent,
 					Type:       dir.Type,
@@ -140,10 +140,10 @@ func (o *Orchestrator) nodeQuestionPlan(ctx context.Context, ic *interviewCtx) e
 	}
 
 	// 未匹配的方向交给 LLM 出题
-	var llmQuestions []imodel.PlannedQuestion
+	var llmQuestions []entity.PlannedQuestion
 	if len(unmatchedDirs) > 0 {
 		ic.cb.OnStageChange("question_assemble", fmt.Sprintf("正在为 %d 个方向生成面试题目...", len(unmatchedDirs)))
-		unmatchedPlan := &imodel.QuestionDirectionPlan{Directions: unmatchedDirs}
+		unmatchedPlan := &entity.QuestionDirectionPlan{Directions: unmatchedDirs}
 		emptyDocs := make([]string, len(unmatchedDirs)) // 全部无匹配
 		assembled, aErr := o.questionPlanner.AssembleQuestions(ctx, jdAnalysis, matchResult, unmatchedPlan, emptyDocs)
 		if aErr != nil {
@@ -171,9 +171,9 @@ func (o *Orchestrator) nodeQuestionPlan(ctx context.Context, ic *interviewCtx) e
 		}
 	}
 
-	plan := &imodel.QuestionPlan{
+	plan := &entity.QuestionPlan{
 		TotalQuestions: len(allQuestions),
-		Distribution:   imodel.QuestionDistrib{Basic: basicCount, Experience: expCount, Design: designCount},
+		Distribution:   entity.QuestionDistrib{Basic: basicCount, Experience: expCount, Design: designCount},
 		Questions:      allQuestions,
 	}
 	ic.plan = plan
@@ -186,7 +186,7 @@ func (o *Orchestrator) nodeQuestionPlan(ctx context.Context, ic *interviewCtx) e
 }
 
 // collectJDSkills 收集 JD 中的所有技能关键词（小写）
-func collectJDSkills(jd *imodel.JDAnalysis) []string {
+func collectJDSkills(jd *entity.JDAnalysis) []string {
 	var skills []string
 	for _, s := range jd.RequiredSkills {
 		skills = append(skills, strings.ToLower(s.Name))

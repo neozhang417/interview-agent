@@ -12,14 +12,6 @@ import (
 	"interview-agent/internal/const"
 )
 
-// EvalResult RAG 评估结果
-type EvalResult struct {
-	Faithfulness float64 `json:"faithfulness"` // 忠实度（0-1）：回答是否基于检索文档
-	Relevance    float64 `json:"relevance"`    // 相关性（0-1）：检索文档是否与问题相关
-	Completeness float64 `json:"completeness"` // 完整性（0-1）：回答是否覆盖了所有要点
-	Overall      float64 `json:"overall"`      // 综合得分
-}
-
 // Evaluator RAG 质量评估器
 type Evaluator struct {
 	chatModel model.BaseChatModel
@@ -65,32 +57,6 @@ func (e *Evaluator) Evaluate(ctx context.Context, question string, docs []*schem
 		Completeness: raw.Completeness,
 		Overall:      (raw.Faithfulness + raw.Relevance + raw.Completeness) / 3,
 	}, nil
-}
-
-// QuestionBankEvalResult 题库诊断评估结果
-type QuestionBankEvalResult struct {
-	Precision     float64         `json:"precision"`      // 精确率：检索到的题中有多少是真正相关的
-	Recall        float64         `json:"recall"`         // 召回率（近似）：JD 技能方向被题库覆盖的比例
-	Relevance     float64         `json:"relevance"`      // 语义相关性：检索结果与 JD 的语义匹配程度
-	Completeness  float64         `json:"completeness"`   // 技能覆盖度：同 recall，保留兼容
-	Overall       float64         `json:"overall"`        // 综合得分
-	Summary       string          `json:"summary"`        // 诊断摘要
-	SkillCoverage []SkillCoverage `json:"skill_coverage"` // 各技能方向覆盖详情
-	QuestionEvals []QuestionEval  `json:"question_evals"` // 每道检索题的逐题评估
-}
-
-// SkillCoverage 单个技能方向的覆盖情况
-type SkillCoverage struct {
-	Skill   string `json:"skill"`   // 技能名称
-	Covered bool   `json:"covered"` // 是否有题目覆盖
-	Quality string `json:"quality"` // 覆盖质量：充足/偏少/缺失
-}
-
-// QuestionEval 单道检索题目的评估
-type QuestionEval struct {
-	Index    int    `json:"index"`    // 题目序号
-	Relevant bool   `json:"relevant"` // 是否与 JD 相关
-	Reason   string `json:"reason"`   // 判断理由
 }
 
 // EvaluateQuestionBank 评估题库与 JD 的匹配质量（在线题库诊断）

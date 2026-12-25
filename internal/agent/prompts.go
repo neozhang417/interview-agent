@@ -5,7 +5,7 @@ import (
 	"strings"
 	"text/template"
 
-	imodel "interview-agent/internal/entity"
+	"interview-agent/internal/entity"
 )
 
 //go:embed prompts/*.md
@@ -34,11 +34,11 @@ func mustPrompt(name string) string {
 	return prompt
 }
 
-func renderInterviewerPrompt(state *imodel.InterviewState, position string) (string, error) {
+func renderInterviewerPrompt(state *entity.InterviewState, position string) (string, error) {
 	var buf strings.Builder
 	err := interviewerSystemPrompt.Execute(&buf, struct {
 		Position string
-		*imodel.InterviewState
+		*entity.InterviewState
 	}{position, state})
 	if err != nil {
 		return "", err

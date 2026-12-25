@@ -11,7 +11,7 @@ import (
 
 	"interview-agent/common"
 	"interview-agent/internal/const"
-	imodel "interview-agent/internal/entity"
+	"interview-agent/internal/entity"
 )
 
 // JDAnalyzer JD 分析 Agent，负责解析岗位描述并提取结构化信息
@@ -25,7 +25,7 @@ func NewJDAnalyzer(chatModel model.BaseChatModel) *JDAnalyzer {
 }
 
 // Analyze 分析 JD 文本，返回结构化的分析结果
-func (a *JDAnalyzer) Analyze(ctx context.Context, jdText string) (*imodel.JDAnalysis, error) {
+func (a *JDAnalyzer) Analyze(ctx context.Context, jdText string) (*entity.JDAnalysis, error) {
 	messages := []*schema.Message{
 		schema.SystemMessage(jdAnalyzerPrompt),
 		schema.UserMessage(fmt.Sprintf(consts.AnalyzeJDPrompt, jdText)),
@@ -37,7 +37,7 @@ func (a *JDAnalyzer) Analyze(ctx context.Context, jdText string) (*imodel.JDAnal
 	}
 
 	// 解析 JSON 响应
-	result := &imodel.JDAnalysis{}
+	result := &entity.JDAnalysis{}
 	content := common.ExtractJSON(resp.Content)
 	if err := json.Unmarshal([]byte(content), result); err != nil {
 		return nil, err

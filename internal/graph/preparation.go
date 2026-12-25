@@ -8,12 +8,12 @@ import (
 	"github.com/google/uuid"
 
 	"interview-agent/internal/const"
-	imodel "interview-agent/internal/entity"
+	"interview-agent/internal/entity"
 )
 
 // nodeJDAnalysis 阶段 1：JD 分析
 func (o *Orchestrator) nodeJDAnalysis(ctx context.Context, ic *interviewCtx) error {
-	ic.session = &imodel.Session{
+	ic.session = &entity.Session{
 		ID:        uuid.New().String(),
 		UserID:    ic.userID,
 		Status:    consts.StatusInit,
@@ -38,7 +38,7 @@ func (o *Orchestrator) nodeJDAnalysis(ctx context.Context, ic *interviewCtx) err
 func (o *Orchestrator) nodeResumeMatch(ctx context.Context, ic *interviewCtx) error {
 	ic.cb.OnStageChange("resume_match", "正在分析简历匹配度...")
 
-	ic.resume = &imodel.Resume{RawText: ic.resumeText}
+	ic.resume = &entity.Resume{RawText: ic.resumeText}
 	ic.session.Resume = ic.resume
 
 	matchResult, err := o.resumeMatcher.Match(ctx, ic.jdAnalysis, ic.resume)

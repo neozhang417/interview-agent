@@ -11,7 +11,7 @@ import (
 
 	"interview-agent/common"
 	"interview-agent/internal/const"
-	imodel "interview-agent/internal/entity"
+	"interview-agent/internal/entity"
 )
 
 // QuestionPlanner 出题规划 Agent
@@ -25,7 +25,7 @@ func NewQuestionPlanner(chatModel model.BaseChatModel) *QuestionPlanner {
 }
 
 // PlanDirections Phase 1：根据 JD + 简历规划出题方向
-func (p *QuestionPlanner) PlanDirections(ctx context.Context, jd *imodel.JDAnalysis, match *imodel.ResumeMatchResult, weakPoints string) (*imodel.QuestionDirectionPlan, error) {
+func (p *QuestionPlanner) PlanDirections(ctx context.Context, jd *entity.JDAnalysis, match *entity.ResumeMatchResult, weakPoints string) (*entity.QuestionDirectionPlan, error) {
 	jdJSON, _ := sonic.ConfigStd.MarshalIndent(jd, "", "  ")
 	matchJSON, _ := sonic.ConfigStd.MarshalIndent(match, "", "  ")
 
@@ -45,7 +45,7 @@ func (p *QuestionPlanner) PlanDirections(ctx context.Context, jd *imodel.JDAnaly
 		return nil, err
 	}
 
-	result := &imodel.QuestionDirectionPlan{}
+	result := &entity.QuestionDirectionPlan{}
 	content := common.ExtractJSON(resp.Content)
 	if err := json.Unmarshal([]byte(content), result); err != nil {
 		return nil, err
@@ -56,7 +56,7 @@ func (p *QuestionPlanner) PlanDirections(ctx context.Context, jd *imodel.JDAnaly
 
 // AssembleQuestions Phase 2：根据方向 + 题库匹配结果生成最终题目
 // directionDocs: 每个方向索引对应的题库匹配文档（可能为空）
-func (p *QuestionPlanner) AssembleQuestions(ctx context.Context, jd *imodel.JDAnalysis, match *imodel.ResumeMatchResult, directions *imodel.QuestionDirectionPlan, directionDocs []string) (*imodel.QuestionPlan, error) {
+func (p *QuestionPlanner) AssembleQuestions(ctx context.Context, jd *entity.JDAnalysis, match *entity.ResumeMatchResult, directions *entity.QuestionDirectionPlan, directionDocs []string) (*entity.QuestionPlan, error) {
 	jdJSON, _ := sonic.ConfigStd.MarshalIndent(jd, "", "  ")
 	matchJSON, _ := sonic.ConfigStd.MarshalIndent(match, "", "  ")
 
@@ -89,7 +89,7 @@ func (p *QuestionPlanner) AssembleQuestions(ctx context.Context, jd *imodel.JDAn
 		return nil, err
 	}
 
-	result := &imodel.QuestionPlan{}
+	result := &entity.QuestionPlan{}
 	content := common.ExtractJSON(resp.Content)
 	if err := json.Unmarshal([]byte(content), result); err != nil {
 		return nil, err
@@ -99,7 +99,7 @@ func (p *QuestionPlanner) AssembleQuestions(ctx context.Context, jd *imodel.JDAn
 }
 
 // AdjustDifficulty 根据面试状态动态调整后续题目难度
-func (p *QuestionPlanner) AdjustDifficulty(state *imodel.InterviewState) consts.DifficultyLevel {
+func (p *QuestionPlanner) AdjustDifficulty(state *entity.InterviewState) consts.DifficultyLevel {
 	// 连续答对 2 题以上 → 提高难度
 	if state.ConsecutiveRight >= 2 {
 		switch state.CurrentDifficulty {

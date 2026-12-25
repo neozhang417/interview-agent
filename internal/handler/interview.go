@@ -4,7 +4,7 @@ import (
 	"context"
 	"errors"
 
-	"interview-agent/internal/agent"
+	"interview-agent/internal/entity"
 	"interview-agent/internal/graph"
 )
 
@@ -161,7 +161,7 @@ func (ws *WSSession) interviewCallbacks(run *interviewRun) *graph.InterviewCallb
 		OnQuestion: func(questionNum int, content string) {
 			sendQuestion(ServerMsg{Type: "question", QuestionNum: questionNum, Content: content})
 		},
-		OnScore: func(score *agent.AnswerScore) {
+		OnScore: func(score *entity.AnswerScore) {
 			ws.sendMsg(ServerMsg{
 				Type: "score", Score: score.Score, Feedback: score.Feedback,
 				KeyPointsHit: score.KeyPointsHit, KeyPointsMissed: score.KeyPointsMissed,

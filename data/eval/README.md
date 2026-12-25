@@ -82,7 +82,7 @@ RAG 流程是两阶段规划：
           评估的就是这一步
 ```
 
-Phase 1 的结构定义在 `internal/entity/types.go` 的 `QuestionDirection.SearchQuery`，由 `internal/agent/question_planner.go` 生成，最终在 `internal/graph/question_plan.go` 阶段 3 被用于检索。
+Phase 1 的检索词字段 `QuestionDirection.SearchQuery` 定义在 [internal/entity/question.go](../../internal/entity/question.go)，由 `internal/agent/question_planner.go` 生成，最终在 `internal/graph/question_plan.go` 阶段 3 被用于检索。
 
 **Query 必须模拟 Phase 1 的输出**，而不是用户的原始提问。Phase 1 输出特点：
 

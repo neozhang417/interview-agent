@@ -4,16 +4,16 @@ import (
 	"testing"
 
 	"interview-agent/internal/const"
-	imodel "interview-agent/internal/entity"
+	"interview-agent/internal/entity"
 )
 
-func q(id, difficulty string) imodel.PlannedQuestion {
-	return imodel.PlannedQuestion{ID: id, Difficulty: difficulty}
+func q(id, difficulty string) entity.PlannedQuestion {
+	return entity.PlannedQuestion{ID: id, Difficulty: difficulty}
 }
 
 // TestNewQuestionPool_Bucketing 验证分桶与非法难度归入 medium。
 func TestNewQuestionPool_Bucketing(t *testing.T) {
-	pool := newQuestionPool([]imodel.PlannedQuestion{
+	pool := newQuestionPool([]entity.PlannedQuestion{
 		q("e1", "easy"),
 		q("m1", "medium"),
 		q("h1", "hard"),
@@ -37,7 +37,7 @@ func TestNewQuestionPool_Bucketing(t *testing.T) {
 
 // TestNext_PrefersTargetDifficulty 目标难度桶非空时优先取该难度。
 func TestNext_PrefersTargetDifficulty(t *testing.T) {
-	pool := newQuestionPool([]imodel.PlannedQuestion{
+	pool := newQuestionPool([]entity.PlannedQuestion{
 		q("e1", "easy"), q("m1", "medium"), q("h1", "hard"),
 	})
 
@@ -53,7 +53,7 @@ func TestNext_PrefersTargetDifficulty(t *testing.T) {
 
 // TestNext_InvalidTargetFallsBackToMedium 传入非法目标难度时，按 medium 的回退顺序取题。
 func TestNext_InvalidTargetFallsBackToMedium(t *testing.T) {
-	pool := newQuestionPool([]imodel.PlannedQuestion{q("m", "medium")})
+	pool := newQuestionPool([]entity.PlannedQuestion{q("m", "medium")})
 	got, ok := pool.next(consts.DifficultyLevel("bogus"))
 	if !ok || got.ID != "m" {
 		t.Fatalf("非法目标难度应按 medium 回退顺序取到 m，实际 ok=%v id=%s", ok, got.ID)
@@ -63,7 +63,7 @@ func TestNext_InvalidTargetFallsBackToMedium(t *testing.T) {
 // TestNext_FallbackWhenBucketEmpty 目标桶空时就近回退。
 func TestNext_FallbackWhenBucketEmpty(t *testing.T) {
 	// 只有 medium 题，要 hard 时应就近回退到 medium。
-	pool := newQuestionPool([]imodel.PlannedQuestion{
+	pool := newQuestionPool([]entity.PlannedQuestion{
 		q("m1", "medium"), q("m2", "medium"),
 	})
 	got, ok := pool.next(consts.DifficultyHard)
@@ -72,7 +72,7 @@ func TestNext_FallbackWhenBucketEmpty(t *testing.T) {
 	}
 
 	// 只有 easy 题，要 hard 时回退顺序 hard→medium→easy，应取 easy。
-	pool2 := newQuestionPool([]imodel.PlannedQuestion{q("e1", "easy")})
+	pool2 := newQuestionPool([]entity.PlannedQuestion{q("e1", "easy")})
 	got, ok = pool2.next(consts.DifficultyHard)
 	if !ok || got.ID != "e1" {
 		t.Fatalf("hard 桶空、仅 easy 应取 e1，实际 ok=%v id=%s", ok, got.ID)
@@ -81,7 +81,7 @@ func TestNext_FallbackWhenBucketEmpty(t *testing.T) {
 
 // TestNext_BucketOrderPreserved 同难度桶内保持原相对顺序（FIFO）。
 func TestNext_BucketOrderPreserved(t *testing.T) {
-	pool := newQuestionPool([]imodel.PlannedQuestion{
+	pool := newQuestionPool([]entity.PlannedQuestion{
 		q("m1", "medium"), q("m2", "medium"), q("m3", "medium"),
 	})
 	for _, want := range []string{"m1", "m2", "m3"} {
@@ -94,7 +94,7 @@ func TestNext_BucketOrderPreserved(t *testing.T) {
 
 // TestPool_DrainsExactlyOnce 全部取完且每题只取一次，之后 empty。
 func TestPool_DrainsExactlyOnce(t *testing.T) {
-	input := []imodel.PlannedQuestion{
+	input := []entity.PlannedQuestion{
 		q("e1", "easy"), q("m1", "medium"), q("h1", "hard"), q("h2", "hard"),
 	}
 	pool := newQuestionPool(input)
@@ -129,7 +129,7 @@ func TestPool_DrainsExactlyOnce(t *testing.T) {
 // 面试者持续答不好、连续需要 easy 题时，能连续取满整档而不过早回退到更难的题。
 // 对应 basic 阶段 easy/medium/hard 各备 5 道的配置。
 func TestPool_EasyBucketSustainsConsecutiveLows(t *testing.T) {
-	var qs []imodel.PlannedQuestion
+	var qs []entity.PlannedQuestion
 	for i := 0; i < 5; i++ {
 		qs = append(qs, q("e", "easy"), q("m", "medium"), q("h", "hard"))
 	}
@@ -151,7 +151,7 @@ func TestPool_EasyBucketSustainsConsecutiveLows(t *testing.T) {
 
 // TestPool_DifficultyAdjustmentScenario 模拟一段难度调节序列，验证按难度自适应取题。
 func TestPool_DifficultyAdjustmentScenario(t *testing.T) {
-	pool := newQuestionPool([]imodel.PlannedQuestion{
+	pool := newQuestionPool([]entity.PlannedQuestion{
 		q("e1", "easy"), q("e2", "easy"),
 		q("m1", "medium"), q("m2", "medium"),
 		q("h1", "hard"), q("h2", "hard"),

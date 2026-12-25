@@ -11,7 +11,7 @@ import (
 
 	"interview-agent/common"
 	"interview-agent/internal/const"
-	imodel "interview-agent/internal/entity"
+	"interview-agent/internal/entity"
 )
 
 // Evaluator 评估 Agent，负责生成面试评估报告
@@ -25,7 +25,7 @@ func NewEvaluator(chatModel model.BaseChatModel) *Evaluator {
 }
 
 // Evaluate 生成面试评估报告。userTerminated 表示面试是否由用户主动终止。
-func (e *Evaluator) Evaluate(ctx context.Context, state *imodel.InterviewState, position string, candidateName string, userTerminated bool) (*imodel.EvaluationReport, error) {
+func (e *Evaluator) Evaluate(ctx context.Context, state *entity.InterviewState, position string, candidateName string, userTerminated bool) (*entity.EvaluationReport, error) {
 	// 构建面试过程摘要
 	var qaText string
 	for i, qa := range state.QAHistory {
@@ -60,7 +60,7 @@ func (e *Evaluator) Evaluate(ctx context.Context, state *imodel.InterviewState, 
 		return nil, err
 	}
 
-	result := &imodel.EvaluationReport{}
+	result := &entity.EvaluationReport{}
 	content := common.ExtractJSON(resp.Content)
 	if err := json.Unmarshal([]byte(content), result); err != nil {
 		return nil, err
@@ -75,7 +75,7 @@ func (e *Evaluator) Evaluate(ctx context.Context, state *imodel.InterviewState, 
 }
 
 // FormatReport 将评估报告格式化为 Markdown
-func FormatReport(report *imodel.EvaluationReport) string {
+func FormatReport(report *entity.EvaluationReport) string {
 	md := fmt.Sprintf("# 面试评估报告\n\n")
 	md += fmt.Sprintf("- **候选人**：%s\n", report.CandidateName)
 	md += fmt.Sprintf("- **目标岗位**：%s\n", report.Position)

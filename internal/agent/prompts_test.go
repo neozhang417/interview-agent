@@ -6,7 +6,7 @@ import (
 	"unicode/utf8"
 
 	"interview-agent/internal/const"
-	imodel "interview-agent/internal/entity"
+	"interview-agent/internal/entity"
 )
 
 func TestPromptEncoding(t *testing.T) {
@@ -23,7 +23,7 @@ func TestPromptEncoding(t *testing.T) {
 }
 
 func TestRenderInterviewerPrompt(t *testing.T) {
-	state := &imodel.InterviewState{
+	state := &entity.InterviewState{
 		CurrentQuestion:   3,
 		TotalQuestions:    12,
 		CurrentDifficulty: consts.DifficultyMedium,

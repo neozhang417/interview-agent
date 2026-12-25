@@ -13,7 +13,7 @@ import (
 
 	"interview-agent/common"
 	"interview-agent/internal/const"
-	imodel "interview-agent/internal/entity"
+	"interview-agent/internal/entity"
 )
 
 // Interviewer 面试官 Agent，负责主持面试对话
@@ -27,7 +27,7 @@ func NewInterviewer(chatModel model.BaseChatModel) *Interviewer {
 }
 
 // AskQuestion 提出面试题目（支持流式输出）
-func (iv *Interviewer) AskQuestion(ctx context.Context, state *imodel.InterviewState, question *imodel.PlannedQuestion, position string) (string, error) {
+func (iv *Interviewer) AskQuestion(ctx context.Context, state *entity.InterviewState, question *entity.PlannedQuestion, position string) (string, error) {
 	systemMsg, err := renderInterviewerPrompt(state, position)
 	if err != nil {
 		return "", err
@@ -64,7 +64,7 @@ func (iv *Interviewer) AskQuestion(ctx context.Context, state *imodel.InterviewS
 }
 
 // AskQuestionStream 提出面试题目（流式输出）
-func (iv *Interviewer) AskQuestionStream(ctx context.Context, state *imodel.InterviewState, question *imodel.PlannedQuestion, position string) (*schema.StreamReader[*schema.Message], error) {
+func (iv *Interviewer) AskQuestionStream(ctx context.Context, state *entity.InterviewState, question *entity.PlannedQuestion, position string) (*schema.StreamReader[*schema.Message], error) {
 	systemMsg, err := renderInterviewerPrompt(state, position)
 	if err != nil {
 		return nil, err
@@ -93,7 +93,7 @@ func (iv *Interviewer) AskQuestionStream(ctx context.Context, state *imodel.Inte
 }
 
 // ScoreAnswer 评估候选人的回答
-func (iv *Interviewer) ScoreAnswer(ctx context.Context, question *imodel.PlannedQuestion, answer string) (*AnswerScore, error) {
+func (iv *Interviewer) ScoreAnswer(ctx context.Context, question *entity.PlannedQuestion, answer string) (*entity.AnswerScore, error) {
 	prompt := fmt.Sprintf(consts.ScorePrompt, question.Content, answer, question.Reference)
 
 	messages := []*schema.Message{
@@ -105,7 +105,7 @@ func (iv *Interviewer) ScoreAnswer(ctx context.Context, question *imodel.Planned
 		return nil, err
 	}
 
-	result := &AnswerScore{}
+	result := &entity.AnswerScore{}
 	content := common.ExtractJSON(resp.Content)
 	if err := json.Unmarshal([]byte(content), result); err != nil {
 		return nil, err
@@ -115,7 +115,7 @@ func (iv *Interviewer) ScoreAnswer(ctx context.Context, question *imodel.Planned
 }
 
 // UpdateCandidateProfile 根据本轮评分结果更新候选人动态画像
-func (iv *Interviewer) UpdateCandidateProfile(ctx context.Context, currentProfile string, questionNum int, question *imodel.PlannedQuestion, score *AnswerScore) (string, error) {
+func (iv *Interviewer) UpdateCandidateProfile(ctx context.Context, currentProfile string, questionNum int, question *entity.PlannedQuestion, score *entity.AnswerScore) (string, error) {
 	prevProfile := "（首次作答，暂无历史画像）"
 	if currentProfile != "" {
 		prevProfile = "当前画像：\n" + currentProfile
@@ -142,7 +142,7 @@ func (iv *Interviewer) UpdateCandidateProfile(ctx context.Context, currentProfil
 
 // FollowUp 基于候选人的实际回答动态生成追问
 // question: 当前题目，answer: 候选人的实际回答，feedback: 评分反馈，missedPoints: 遗漏的知识点
-func (iv *Interviewer) FollowUp(ctx context.Context, state *imodel.InterviewState, question *imodel.PlannedQuestion, answer string, feedback string, missedPoints []string, position string) (string, error) {
+func (iv *Interviewer) FollowUp(ctx context.Context, state *entity.InterviewState, question *entity.PlannedQuestion, answer string, feedback string, missedPoints []string, position string) (string, error) {
 	systemMsg, err := renderInterviewerPrompt(state, position)
 	if err != nil {
 		return "", err
@@ -165,15 +165,6 @@ func (iv *Interviewer) FollowUp(ctx context.Context, state *imodel.InterviewStat
 	}
 
 	return resp.Content, nil
-}
-
-// AnswerScore 回答评分结果
-type AnswerScore struct {
-	Score           float64  `json:"score"`
-	Feedback        string   `json:"feedback"`
-	KeyPointsHit    []string `json:"key_points_hit"`
-	KeyPointsMissed []string `json:"key_points_missed"`
-	ShouldFollowUp  bool     `json:"should_follow_up"`
 }
 
 // CollectStreamContent 收集流式输出的完整内容

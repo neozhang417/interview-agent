@@ -11,7 +11,7 @@ import (
 
 	"interview-agent/internal/agent"
 	"interview-agent/internal/const"
-	imodel "interview-agent/internal/entity"
+	"interview-agent/internal/entity"
 )
 
 // nodeWeakReview 阶段 4.5：低分题目巩固
@@ -23,7 +23,7 @@ func (o *Orchestrator) nodeWeakReview(ctx context.Context, ic *interviewCtx) err
 		return nil
 	}
 
-	var weakQAs []imodel.QAPair
+	var weakQAs []entity.QAPair
 	for _, qa := range state.QAHistory {
 		if qa.Score < 60 {
 			weakQAs = append(weakQAs, qa)
@@ -132,7 +132,7 @@ func (o *Orchestrator) nodeReviewPlan(ctx context.Context, ic *interviewCtx) err
 	ic.cb.OnReviewPlan(planMD)
 
 	// ===== 持久化面试记录 =====
-	_ = o.longTermMem.AddInterviewRecord(ctx, ic.userID, imodel.InterviewRecord{
+	_ = o.longTermMem.AddInterviewRecord(ctx, ic.userID, entity.InterviewRecord{
 		SessionID:    ic.session.ID,
 		Position:     ic.jdAnalysis.Position,
 		OverallScore: ic.report.OverallScore,
@@ -142,7 +142,7 @@ func (o *Orchestrator) nodeReviewPlan(ctx context.Context, ic *interviewCtx) err
 	if o.mysqlStore != nil {
 		reportJSON, _ := sonic.ConfigStd.MarshalToString(ic.report)
 		planJSON, _ := sonic.ConfigStd.MarshalToString(reviewPlan)
-		_ = o.mysqlStore.SaveInterviewRecord(ctx, ic.userID, imodel.InterviewRecord{
+		_ = o.mysqlStore.SaveInterviewRecord(ctx, ic.userID, entity.InterviewRecord{
 			SessionID:    ic.session.ID,
 			Position:     ic.jdAnalysis.Position,
 			OverallScore: ic.report.OverallScore,

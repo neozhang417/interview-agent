@@ -5,12 +5,12 @@ import (
 
 	"interview-agent/internal/agent"
 	"interview-agent/internal/const"
-	imodel "interview-agent/internal/entity"
+	"interview-agent/internal/entity"
 )
 
 // qt 构造带题型和难度的候选题。
-func qt(typ, difficulty string) imodel.PlannedQuestion {
-	return imodel.PlannedQuestion{Type: typ, Difficulty: difficulty}
+func qt(typ, difficulty string) entity.PlannedQuestion {
+	return entity.PlannedQuestion{Type: typ, Difficulty: difficulty}
 }
 
 // realAdjust 返回基于生产逻辑 QuestionPlanner.AdjustDifficulty 的难度调节函数
@@ -18,7 +18,7 @@ func qt(typ, difficulty string) imodel.PlannedQuestion {
 func realAdjust() adjustFunc {
 	planner := agent.NewQuestionPlanner(nil)
 	return func(cur consts.DifficultyLevel, consecRight, consecWrong int) consts.DifficultyLevel {
-		return planner.AdjustDifficulty(&imodel.InterviewState{
+		return planner.AdjustDifficulty(&entity.InterviewState{
 			CurrentDifficulty: cur,
 			ConsecutiveRight:  consecRight,
 			ConsecutiveWrong:  consecWrong,
@@ -28,8 +28,8 @@ func realAdjust() adjustFunc {
 
 // fullCandidates 构造与生产配额一致的候选池：
 // basic easy5/medium5/hard5，experience easy4/medium4/hard4，design medium2/hard2。
-func fullCandidates() []imodel.PlannedQuestion {
-	var qs []imodel.PlannedQuestion
+func fullCandidates() []entity.PlannedQuestion {
+	var qs []entity.PlannedQuestion
 	add := func(typ, diff string, n int) {
 		for i := 0; i < n; i++ {
 			qs = append(qs, qt(typ, diff))
@@ -47,7 +47,7 @@ func fullCandidates() []imodel.PlannedQuestion {
 }
 
 type askedQ struct {
-	q    imodel.PlannedQuestion
+	q    entity.PlannedQuestion
 	diff consts.DifficultyLevel
 }
 
@@ -167,7 +167,7 @@ func TestScheduler_SustainedHighStaysHard(t *testing.T) {
 
 // TestScheduler_SkipsEmptyAndShortStages 候选不足的阶段抽完即止，没有候选的阶段直接跳过。
 func TestScheduler_SkipsEmptyAndShortStages(t *testing.T) {
-	qs := []imodel.PlannedQuestion{
+	qs := []entity.PlannedQuestion{
 		qt("basic", "easy"), qt("basic", "medium"), qt("basic", "hard"), // 仅 3 道 < 8
 		// 无 experience 候选
 		qt("design", "medium"), qt("design", "hard"),
