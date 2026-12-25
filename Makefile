@@ -1,6 +1,6 @@
 .PHONY: run web build test infra-up infra-down infra-status clean
 
-# 运行项目（默认 CLI 聊天模式）
+# 默认启动 Web 后端
 run:
 	go run .
 

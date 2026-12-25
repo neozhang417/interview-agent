@@ -62,7 +62,7 @@ func (m *MultiRetriever) rrfFusion(allResults [][]*schema.Document) []*schema.Do
 		}
 	}
 
-	// 按 RRF 分数降序排列
+	// 按 RRF 分数降序排列，同分时按文档 ID 升序，避免 map 遍历顺序影响 TopK。
 	type scored struct {
 		id    string
 		score float64
@@ -72,6 +72,9 @@ func (m *MultiRetriever) rrfFusion(allResults [][]*schema.Document) []*schema.Do
 		ranked = append(ranked, scored{id: id, score: score})
 	}
 	sort.Slice(ranked, func(i, j int) bool {
+		if ranked[i].score == ranked[j].score {
+			return ranked[i].id < ranked[j].id
+		}
 		return ranked[i].score > ranked[j].score
 	})
 

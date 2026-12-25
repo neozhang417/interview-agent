@@ -1,0 +1,92 @@
+[
+  {
+    "id": "go_goroutine_001",
+    "content": "什么是 Goroutine？它和线程有什么区别？",
+    "type": "basic",
+    "difficulty": "easy",
+    "skills": ["Go", "并发"],
+    "follow_ups": ["Goroutine 的栈空间是怎么管理的？"],
+    "reference": "Goroutine 是 Go 运行时调度的轻量级执行单元，初始栈较小，可以动态增长。多个 Goroutine 可以复用操作系统线程。"
+  },
+  {
+    "id": "go_channel_001",
+    "content": "Channel 的底层实现原理是什么？",
+    "type": "basic",
+    "difficulty": "medium",
+    "skills": ["Go", "并发", "Channel"],
+    "follow_ups": [],
+    "reference": "Channel 底层由 hchan 结构管理，包含环形缓冲区、发送和接收等待队列以及互斥锁。"
+  },
+  {
+    "id": "go_gmp_001",
+    "content": "Go 语言的 Goroutine 调度机制是怎样的？G、M、P 各自负责什么？",
+    "type": "basic",
+    "difficulty": "medium",
+    "skills": ["Go", "并发", "GMP"],
+    "follow_ups": ["一个 M 可以先后执行多个 G 吗？"],
+    "reference": "G 代表 Goroutine，M 代表操作系统线程，P 提供执行 Go 代码所需的调度资源。M 绑定 P 后，从运行队列中取出可运行的 G 执行。"
+  },
+  {
+    "id": "go_gmp_002",
+    "content": "当一个 P 的本地运行队列为空时，Go 调度器如何通过工作窃取找到可运行的 Goroutine？",
+    "type": "basic",
+    "difficulty": "medium",
+    "skills": ["Go", "GMP", "工作窃取"],
+    "follow_ups": ["为什么要设置本地运行队列？"],
+    "reference": "调度器可以从其他 P 的本地运行队列中取走一部分可运行的 G，分担繁忙 P 的工作。全局运行队列也是可运行任务的来源。"
+  },
+  {
+    "id": "go_gmp_003",
+    "content": "一个 Goroutine 长时间执行计算密集型循环时，Go 如何让其他任务获得执行机会？",
+    "type": "basic",
+    "difficulty": "hard",
+    "skills": ["Go", "GMP", "抢占式调度"],
+    "follow_ups": ["runtime.Gosched() 有什么作用？"],
+    "reference": "运行时可以对长时间运行的 Goroutine 发起抢占，在安全点暂停它并重新调度，让其他就绪的 Goroutine 有机会执行。"
+  },
+  {
+    "id": "go_gomaxprocs_001",
+    "content": "GOMAXPROCS 设为 1 时，能否同时创建多个 Goroutine？",
+    "type": "basic",
+    "difficulty": "easy",
+    "skills": ["Go", "并发", "GOMAXPROCS"],
+    "follow_ups": ["并发和并行有什么区别？"],
+    "reference": "可以。GOMAXPROCS 限制同时执行 Go 代码的线程数。设为 1 时，多个 Goroutine 仍可交替执行。"
+  },
+  {
+    "id": "go_context_001",
+    "content": "如何用 context.WithCancel 通知多个 Goroutine 停止工作？",
+    "type": "basic",
+    "difficulty": "easy",
+    "skills": ["Go", "并发", "Context"],
+    "follow_ups": ["调用 cancel 后，如何等待所有任务退出？"],
+    "reference": "把同一个派生 Context 传给各个任务。调用 cancel 后，Done 通道关闭，各任务通过 select 收到信号后清理资源并主动返回。"
+  },
+  {
+    "id": "go_waitgroup_001",
+    "content": "如何用 sync.WaitGroup 等待一批并发任务全部完成？",
+    "type": "basic",
+    "difficulty": "easy",
+    "skills": ["Go", "并发", "WaitGroup"],
+    "follow_ups": ["为什么通常要在启动任务之前调用 Add？"],
+    "reference": "启动任务前用 Add 增加计数，每个任务结束时调用 Done 减少计数。调用方执行 Wait，直到计数归零后继续。"
+  },
+  {
+    "id": "go_mutex_001",
+    "content": "sync.Mutex 和 sync.RWMutex 有什么区别？",
+    "type": "basic",
+    "difficulty": "medium",
+    "skills": ["Go", "并发", "互斥锁"],
+    "follow_ups": ["读多写少时，读写锁一定更快吗？"],
+    "reference": "Mutex 每次只允许一个持锁者。RWMutex 允许多个读者同时持有读锁，写锁则要求独占访问。"
+  },
+  {
+    "id": "go_channel_002",
+    "content": "向已关闭的 Channel 发送数据或从中接收数据，分别会发生什么？",
+    "type": "basic",
+    "difficulty": "easy",
+    "skills": ["Go", "并发", "Channel"],
+    "follow_ups": ["如何区分收到的零值和通道关闭后返回的零值？"],
+    "reference": "发送会触发 panic。接收可以继续取出缓冲区中的数据，取完后立即返回元素类型的零值，此时双返回值形式中的 ok 为 false。"
+  }
+]

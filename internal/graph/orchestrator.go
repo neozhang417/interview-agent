@@ -106,7 +106,7 @@ func NewOrchestrator(cfg *OrchestratorConfig) *Orchestrator {
 	return o
 }
 
-// InterviewCallbacks 面试过程回调，用于 CLI/Web 等不同界面
+// InterviewCallbacks 定义面试过程中的事件通知和回答获取方式
 type InterviewCallbacks struct {
 	OnStageChange   func(stage string, msg string)
 	OnQuestionStart func(questionNum int)                 // 流式提问开始

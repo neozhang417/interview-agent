@@ -23,7 +23,7 @@ var upgrader = websocket.Upgrader{
 	CheckOrigin: func(r *http.Request) bool { return true },
 }
 
-// ServerConfig 与 CLI 共用面试依赖，另加 Web 专用的认证、文件去重和技能服务。
+// ServerConfig 包含面试编排、认证、文件去重、聊天和技能服务所需的依赖。
 type ServerConfig struct {
 	graph.OrchestratorConfig
 	RedisStore    *redis.RedisStore

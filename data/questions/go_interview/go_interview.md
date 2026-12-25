@@ -9,14 +9,6 @@ tags:
   - 面试题
 ---
 
-<div style="background-color: #f0f9eb; padding: 10px 15px; border-radius: 4px; border-left: 5px solid #67c23a; margin: 20px 0; color:rgb(64, 147, 255);">
-
-
-<div style="text-align: center;"><span style="color: #006400; font-size: 28px;"><strong>领取后端/AI面试题库PDF</strong></span></div>
-
-</div> 
-
-
 ## **1. 基础面试题**
 
 ### **1.1 与其他语言相比，使用 Go 有什么好处?**

@@ -1,4 +1,4 @@
-// Package console 通过 slog 原样输出终端交互内容，避免日志级别过滤掉输入提示。
+// Package console 通过 slog 原样输出命令帮助和执行结果。
 package console
 
 import (
@@ -16,7 +16,7 @@ func New(out io.Writer) *slog.Logger {
 	return slog.New(&messageHandler{out: out})
 }
 
-// messageHandler 只输出消息正文，换行由调用方决定，以支持行内提示符。
+// messageHandler 只输出消息正文，换行由调用方决定。
 type messageHandler struct {
 	mu  sync.Mutex
 	out io.Writer

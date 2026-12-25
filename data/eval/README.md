@@ -102,7 +102,7 @@ Phase 1 的结构定义在 `internal/entity/types.go` 的 `QuestionDirection.Sea
 - ✅ `"MySQL 事务 ACID 原理 MVCC 实现"`
 - ✅ `"分布式系统 CAP 定理 BASE 一致性"`
 
-如果你想看 Phase 1 实际产出什么风格，运行一次 `go run . interview`，观察 `[Plan] Phase 1` 相关日志。
+要查看 Phase 1 生成的实际检索词，可在调试器中启动 Web 后端，从前端发起面试，在 `internal/graph/question_plan.go` 的 `query := dir.SearchQuery` 处设置断点，查看 `dir.SearchQuery`。
 
 > 当前 `dataset_v1.json` 是 `--gen-dataset` 自动生成的，query 基本就是题目原文（例如 `"1.1 什么是分布式系统"`）。这种 query 和库内内容高度重合，指标会明显偏乐观，MRR 经常是 1.0。它适合做**流程自检/回归**，不适合作为真实用户检索效果的最终结论。要做有说服力的评测，请按本节规范人工改写 query。
 

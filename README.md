@@ -8,15 +8,14 @@
 
 ```
 用户交互层
-  ┌──────────────────────┐        ┌──────────────────────┐
-  │ Web 前端 (React/Vite) │        │ CLI (chat/interview) │
-  │  :5173               │        │  ./bin/interview-agent│
-  └──────────┬───────────┘        └──────────┬───────────┘
-             │ HTTP / WebSocket              │
-             ▼                               ▼
+  ┌──────────────────────────────────────────────────────┐
+  │ Web 前端 (React/Vite)  :5173                         │
+  └──────────────────────────┬───────────────────────────┘
+                             │ HTTP / WebSocket
+                             ▼
 接入层
   ┌──────────────────────────────────────────────────────┐
-  │ internal/handler                  internal/cli       │
+  │ internal/handler                                     │
   │  /api/register  /api/login  /ws  /health             │
   │  JWT 鉴权 → WSSession → 消息分发                      │
   └──────────────────────────┬───────────────────────────┘
@@ -43,10 +42,7 @@
   └───────────┴───────────┴───────────┴───────────┴──────────┘
 ```
 
-两个入口共用同一套能力层：
-
-- `internal/app/web.go` 中的 `runWeb()` 是 Web 入口，启动 `:9090` 的 HTTP + WebSocket 服务。
-- `internal/cli/` 中的 `Terminal.Chat()` 和 `Terminal.Interview()` 直接调用编排层。
+聊天和模拟面试统一通过 Web 前端进行。后端默认在 `:9090` 提供 HTTP 和 WebSocket 服务。
 
 ## 核心能力
 
@@ -162,15 +158,12 @@ npm run dev
 
 > 招聘网站普遍有登录墙/反爬，URL 抓取失败时请改用文件上传或手动粘贴。
 
-### CLI 模式
+### 启动与离线命令
 
 ```bash
-go run .                 # 默认聊天模式
-go run . chat            # 聊天模式（显式）
-go run . interview       # 直接进入命令行面试
-go run . web             # Web 服务
+go run .                  # 默认启动 Web 服务，等同于 go run . web
 go run . load-data <file> # 加载单个题库文件到 Milvus
-go run . eval -h         # RAG 离线评估
+go run . eval -h          # 查看 RAG 离线评估参数
 ```
 
 ## 项目结构
@@ -181,10 +174,9 @@ interview-agent/
 ├── common/                      # JSON、字符串、转换和 HTTP 工具
 ├── internal/
 │   ├── app/                     # 命令分发、依赖装配、Web 启动、题库导入
-│   ├── cli/                     # 终端聊天、输入和面试回调
 │   ├── const/                   # Go 常量（包名 consts）
 │   │   ├── *_prompts.go         # 按模块管理提示词模板
-│   │   ├── interview.go         # 用户意图、难度、会话状态和题型
+│   │   ├── interview.go         # 难度、会话状态和题型
 │   │   ├── defaults.go          # 默认用户、题库分段和长期记忆参数
 │   │   └── rag.go               # 检索、向量存储和重排序参数
 │   ├── entity/                  # 面试、题库、记忆和用户画像模型
@@ -194,7 +186,7 @@ interview-agent/
 │   │   ├── mysql/               # MySQL 数据访问
 │   │   ├── redis/               # 画像、会话缓存和题库文件哈希
 │   │   └── cache/               # 进程内存储
-│   ├── agent/                   # 7 个 Agent + 意图路由器
+│   ├── agent/                   # 7 个 Agent
 │   │   ├── prompts/             # 每份系统提示词一个 Markdown 文件
 │   │   ├── prompts.go           # 嵌入提示词并渲染面试上下文
 │   │   ├── chat_agent.go
@@ -203,8 +195,7 @@ interview-agent/
 │   │   ├── question_planner.go  # 出题规划 + AdjustDifficulty
 │   │   ├── interviewer.go       # 提问/评分/追问/流式输出
 │   │   ├── evaluator.go
-│   │   ├── review_planner.go
-│   │   └── router.go
+│   │   └── review_planner.go
 │   ├── auth/                    # bcrypt + JWT + HTTP handler
 │   ├── config/                  # 环境变量、ChatModel 和 Milvus 初始化
 │   ├── graph/                   # Eino Graph 编排、阶段调度、候选池
@@ -254,10 +245,9 @@ Go 代码使用的提示词模板按模块放在 [internal/const/](internal/cons
 
 ### 第 1 站：启动装配
 
-从 [main.go](main.go) 进入 [internal/app/app.go](internal/app/app.go) 的 `Run`。默认进入聊天模式。`chat`、`interview`、`web` 共用 `runInteractive`，它负责初始化模型、Redis、MySQL、Milvus、BM25 和可选的 MCP 工具，并在返回时释放连接。
+从 [main.go](main.go) 进入 [internal/app/app.go](internal/app/app.go) 的 `Run`。无参数或指定 `web` 时，`startWeb` 初始化模型、Redis、MySQL、Milvus、BM25 和可选的 MCP 工具，并在服务退出时释放连接。
 
-- Web 模式在 [web.go](internal/app/web.go) 中添加认证、聊天和 4 个 Skill，随后启动 HTTP 和 WebSocket 服务。
-- 终端模式进入 [internal/cli/](internal/cli/)，全程共用一个输入缓冲区。每场面试单独创建编排器。
+- [web.go](internal/app/web.go) 中的 `runWeb` 添加认证、聊天和 4 个 Skill，随后启动 HTTP 和 WebSocket 服务。
 - `load-data` 和 `eval` 按需加载依赖。`eval --gen-dataset` 只读取本地清单，无需启动数据库或调用模型。
 
 ### 第 2 站：HTTP / WebSocket 接入
@@ -324,7 +314,7 @@ START
 
 主线之外，按需读：
 
-- `handleChat`（`internal/handler/chat.go`）：普通聊天、意图路由、Skill 匹配。
+- `handleChat`（`internal/handler/chat.go`）：普通聊天、Skill 匹配和会话管理。
 - `handleUploadQuestions`（`internal/handler/upload.go`）：文件 hash 去重、LLM 解析、Milvus/BM25 写入。
 - `internal/auth/*`：注册、登录、JWT 校验。
 - `internal/memory/*`：短期/长期记忆的读写接口与实现。
@@ -434,7 +424,7 @@ JD/简历附件在 `chat` / `start_interview` 中用 `[FILE:filename]base64` 形
 
 ### 运行日志
 
-应用统一使用 Go 标准库 `log/slog`。运行日志由默认记录器写入标准错误。命令行提示、帮助和评估摘要由 `internal/console` 的 `slog.Handler` 原样写入标准输出，因此调整日志级别不会隐藏输入提示，JSON 格式也不会影响对话排版。
+应用统一使用 Go 标准库 `log/slog`。运行日志由默认记录器写入标准错误。命令帮助、导入结果和评估摘要由 `internal/console` 原样写入标准输出，不受日志级别和格式影响。
 
 本地排查问题时可以用 `LOG_LEVEL=debug go run . web` 查看分段解析、检索和难度调整记录。部署时可以设置 `LOG_FORMAT=json`，每条日志占一行，按 `level`、`component` 等字段筛选。
 
@@ -451,7 +441,9 @@ data/questions/
 └── distributed_interview/distributed_interview.md
 ```
 
-推荐通过前端“上传题库”写入，系统会自动解析、去重、按用户隔离。命令行加载单个文件：
+通过前端“上传题库”导入时，系统会解析、去重，并为当前用户更新 Milvus 和 BM25。BM25 索引仅保存在内存中，服务重启后不会自动恢复。如果 Redis 仍保留文件哈希，重复上传同一文件也会被跳过。
+
+`load-data` 仅写入 `default_user` 的 Milvus 数据。导入单个文件可运行以下命令。
 
 ```bash
 go run . load-data data/questions/go_interview/go_interview.md
@@ -462,7 +454,7 @@ go run . load-data data/questions/go_interview/go_interview.md
 ## 常用命令
 
 ```bash
-make run            # CLI 聊天模式（go run .）
+make run            # 启动 Web 后端（go run .）
 make web            # 启动 Web 后端（go run . web）
 make build          # 编译到 bin/interview-agent
 make test           # 运行全部测试

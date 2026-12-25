@@ -1,17 +1,5 @@
 package consts
 
-// Intent 用户意图类型
-type Intent string
-
-const (
-	IntentStartInterview Intent = "start_interview" // 开始面试
-	IntentUploadResume   Intent = "upload_resume"   // 上传简历
-	IntentUploadJD       Intent = "upload_jd"       // 上传/输入 JD
-	IntentViewHistory    Intent = "view_history"    // 查看历史
-	IntentSkill          Intent = "skill"           // 触发 Skill 技能
-	IntentChat           Intent = "chat"            // 日常聊天
-)
-
 // DifficultyLevel 难度等级
 type DifficultyLevel string
 
