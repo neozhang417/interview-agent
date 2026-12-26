@@ -274,6 +274,19 @@ cat data/eval/reports/eval_report_*.md
 - 按 difficulty 分组指标；
 - Worst-10 异常样本（按 `Recall@10` 升序）。
 
+### 分版本实验脚本
+
+使用 `expr.sh` 可以把某一版本的所有产物放到独立目录，并用独立 `user_id` 隔离 Milvus/BM25 索引：
+
+```bash
+./expr.sh 3                 # prepare -> gen-dataset -> eval，产物在 data/eval/v3/
+./expr.sh 3 prepare         # 只重建 v3 索引和 manifest_v3.json
+./expr.sh 3 dataset         # 只生成 dataset_v3.json
+./expr.sh 3 eval            # 只跑评估，报告在 data/eval/v3/reports/
+```
+
+脚本使用 `eval_user_v3` 作为评估命名空间，不会清空其他版本的数据；`RERANKER_TYPE` 按 `.env` 或命令行环境变量生效，备注默认是 `v3`，可用 `NOTE="..." ./expr.sh 3 eval` 覆盖。
+
 ### 完整流程一键执行
 
 ```bash
