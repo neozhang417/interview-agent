@@ -10,19 +10,20 @@
 ```text
 data/eval/
 ├── README.md                  # 本文件：标注规范 + 评估流程
-├── manifest.json              # prepare 阶段生成：题目清单 + 完整内容 + 参考答案 + ID
 ├── dataset_v1.sample.json     # 5 条示例样本，对照学习标注格式
-├── dataset_v1.json            # 正式评估数据集（当前 50 条）
-└── reports/                   # 每次评估输出一对报告
-    ├── eval_report_<timestamp>.json   # 程序可读的完整数据
-    └── eval_report_<timestamp>.md     # 人类可读的 Markdown 摘要
+└── v1/                        # 版本号 1 的实验数据（expr.sh 1 的产物）
+    ├── manifest_v1.json       # 题目清单 + 完整内容 + 参考答案 + ID
+    ├── dataset_v1.json        # 正式评估数据集（50 条）
+    └── reports/               # 每次评估输出一对报告
+        ├── eval_report_<timestamp>.json   # 程序可读的完整数据
+        └── eval_report_<timestamp>.md     # 人类可读的 Markdown 摘要
 ```
 
 当前仓库状态（数字会随 LLM 解析结果变化）：
 
-- `manifest.json`：312 道题（Go 113、MySQL 66、Redis 48、消息队列 45、分布式 40）。
-- `dataset_v1.json`：50 条样本，5 个 topic 各 10 条；难度分布 easy 14 / medium 28 / hard 8。
-- `reports/`：已有多次历史评估结果，对比时先看报告里的 `Config` 和 `DatasetPath`。
+- `v1/manifest_v1.json`：312 道题（Go 113、MySQL 66、Redis 48、消息队列 45、分布式 40）。
+- `v1/dataset_v1.json`：50 条样本，5 个 topic 各 10 条；难度分布 easy 14 / medium 28 / hard 8。
+- `v1/reports/`：已有多次历史评估结果，对比时先看报告里的 `Config` 和 `DatasetPath`。
 
 ## 2. 数据流
 
@@ -30,19 +31,19 @@ data/eval/
 data/questions/*/*.md
         │  eval --prepare：LLM 解析 + Embedding
         ▼
-Milvus（eval_user，持久化） + BM25（eval_user，进程内）
+Milvus（eval_user_v1，持久化） + BM25（eval_user_v1，进程内）
         │  同时导出
         ▼
-manifest.json ──→ eval --gen-dataset ──→ dataset_v1.json
-                                              │
-                                              ▼
+v1/manifest_v1.json ──→ eval --gen-dataset ──→ v1/dataset_v1.json
+                                                    │
+                                                    ▼
                                       eval：逐条检索 + 算指标
-                                              │
-                                              ▼
-                                      reports/*.json + *.md
+                                                    │
+                                                    ▼
+                                      v1/reports/*.json + *.md
 ```
 
-`manifest.json` 既是“题目 ID 字典”，也是评估阶段 BM25 索引的来源；`dataset_v1.json` 里的 `relevant_doc_ids` 必须引用 manifest 中的 ID。
+`manifest_v1.json` 既是“题目 ID 字典”，也是评估阶段 BM25 索引的来源；`dataset_v1.json` 里的 `relevant_doc_ids` 必须引用 manifest 中的 ID。
 
 ## 3. 样本结构
 
@@ -177,7 +178,7 @@ go version   # 需要 Go 1.26+
 ### Step 1：准备评估环境
 
 ```bash
-go run . eval --prepare
+go run . eval --prepare -user eval_user_v1 -manifest data/eval/v1/manifest_v1.json
 ```
 
 它会：
@@ -185,7 +186,7 @@ go run . eval --prepare
 1. 扫描 `data/questions/*/*.md`；
 2. 用 LLM 把 Markdown 解析成结构化题目；
 3. 写入 Milvus（默认 `eval_user`，可用 `-user` 指定命名空间）和进程内 BM25（BM25 不持久化，评估阶段会从 manifest 重建）；
-4. 导出 `data/eval/manifest.json`。
+4. 导出 `data/eval/v1/manifest_v1.json`。
 
 **预计耗时**：5-15 分钟，取决于 LLM 响应速度。
 
@@ -206,7 +207,7 @@ go run . eval --prepare
   mq: 45 道
   mysql: 66 道
   redis: 48 道
-Manifest:   data/eval/manifest.json
+Manifest:   data/eval/v1/manifest_v1.json
 ```
 
 **注意事项**：
@@ -220,27 +221,28 @@ Manifest:   data/eval/manifest.json
 ### Step 2：自动生成评估数据集
 
 ```bash
-go run . eval --gen-dataset
+go run . eval --gen-dataset -manifest data/eval/v1/manifest_v1.json -dataset data/eval/v1/dataset_v1.json
 ```
 
 默认生成 50 条样本，覆盖 5 个 topic。可以调整数量：
 
 ```bash
-go run . eval --gen-dataset -sample-count 100
+go run . eval --gen-dataset -manifest data/eval/v1/manifest_v1.json -dataset data/eval/v1/dataset_v1.json -sample-count 100
 ```
 
 **预计耗时**：几秒钟，纯本地计算，不调用 LLM。
 
-**成功标志**：生成/覆盖 `data/eval/dataset_v1.json`。
+**成功标志**：生成/覆盖 `data/eval/v1/dataset_v1.json`。
 
 > 自动生成适合快速跑通流程。要得到可信的评测结论，建议基于 manifest 人工挑选 query 并标注 `relevant_doc_ids`，可以参考 `dataset_v1.sample.json`。
 
 ### Step 3：执行评估，生成报告
 
 ```bash
-go run . eval \
-    -dataset data/eval/dataset_v1.json \
-    -out data/eval/reports \
+go run . eval -user eval_user_v1 \
+    -manifest data/eval/v1/manifest_v1.json \
+    -dataset data/eval/v1/dataset_v1.json \
+    -out data/eval/v1/reports \
     -note "baseline"
 ```
 
@@ -249,13 +251,14 @@ go run . eval \
 Rerank 策略来自 `.env` 的 `RERANKER_TYPE`，默认 `cross-encoder`。临时关闭 Rerank 做对比：
 
 ```bash
-go run . eval -skip-rerank -note "no-rerank"
+go run . eval -user eval_user_v1 -manifest data/eval/v1/manifest_v1.json \
+  -dataset data/eval/v1/dataset_v1.json -out data/eval/v1/reports -skip-rerank -note "no-rerank"
 ```
 
 **成功标志**：
 
 ```text
-data/eval/reports/
+data/eval/v1/reports/
 ├── eval_report_20260513_170013.json
 └── eval_report_20260513_170013.md
 ```
@@ -263,7 +266,7 @@ data/eval/reports/
 查看 Markdown 报告：
 
 ```bash
-cat data/eval/reports/eval_report_*.md
+cat data/eval/v1/reports/eval_report_*.md
 ```
 
 报告包含：
@@ -293,13 +296,11 @@ cat data/eval/reports/eval_report_*.md
 # 1. 启动基础设施
 docker compose up -d --wait
 
-# 2. 准备 → 生成数据集 → 评估
-go run . eval --prepare
-go run . eval --gen-dataset
-go run . eval -note "baseline"
+# 2. 准备 → 生成数据集 → 评估（按版本号写到 data/eval/v1/）
+./expr.sh 1
 
 # 3. 查看报告
-cat data/eval/reports/eval_report_*.md
+cat data/eval/v1/reports/eval_report_*.md
 ```
 
 ## 8. 怎么做 A/B 对比
@@ -308,10 +309,12 @@ cat data/eval/reports/eval_report_*.md
 
 ```bash
 # A: 基线（按 .env 的 Reranker 配置）
-go run . eval -note "with-rerank"
+go run . eval -user eval_user_v1 -manifest data/eval/v1/manifest_v1.json \
+  -dataset data/eval/v1/dataset_v1.json -out data/eval/v1/reports -note "with-rerank"
 
 # B: 关闭 Rerank
-go run . eval -skip-rerank -note "no-rerank"
+go run . eval -user eval_user_v1 -manifest data/eval/v1/manifest_v1.json \
+  -dataset data/eval/v1/dataset_v1.json -out data/eval/v1/reports -skip-rerank -note "no-rerank"
 ```
 
 对比时重点看：
@@ -326,7 +329,7 @@ go run . eval -skip-rerank -note "no-rerank"
 
 **Q: `manifest 为空，请先运行 eval --prepare`？**
 
-先执行 `go run . eval --prepare`，确认 `data/eval/manifest.json` 已生成且非空。
+先执行 `./expr.sh <版本号> prepare`，确认对应的 `data/eval/v<版本号>/manifest_v<版本号>.json` 已生成且非空。
 
 **Q: Recall 全是 0？**
 
@@ -338,7 +341,7 @@ go run . eval -skip-rerank -note "no-rerank"
 
 **Q: 评估会污染我的题库吗？**
 
-不会。评测统一使用 `eval_user`，`--prepare` 只删除 `eval_user` 下的数据，不碰真实用户。
+不会。评测使用 `eval_user*` 命名空间（`expr.sh` 按版本使用 `eval_user_v<版本号>`），`--prepare` 只删除当前 `-user` 下的数据，不碰真实用户和其他评估版本。
 
 **Q: 为什么评估要用 20 路召回，线上是 10？**
 
