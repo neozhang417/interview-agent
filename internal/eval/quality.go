@@ -9,7 +9,7 @@ import (
 	"github.com/cloudwego/eino/schema"
 
 	"interview-agent/common"
-	"interview-agent/internal/const"
+	"interview-agent/internal/prompts"
 )
 
 // Evaluator RAG 质量评估器
@@ -30,7 +30,7 @@ func (e *Evaluator) Evaluate(ctx context.Context, question string, docs []*schem
 		docsText += fmt.Sprintf("[文档%d] %s\n", i+1, doc.Content)
 	}
 
-	prompt := fmt.Sprintf(consts.RAGEvalPrompt, question, docsText, answer)
+	prompt := fmt.Sprintf(prompts.RAGEval, question, docsText, answer)
 	messages := []*schema.Message{
 		schema.UserMessage(prompt),
 	}
@@ -66,7 +66,7 @@ func (e *Evaluator) EvaluateQuestionBank(ctx context.Context, jdSkills string, d
 		docsText += fmt.Sprintf("[题目%d] %s\n", i+1, doc.Content)
 	}
 
-	prompt := fmt.Sprintf(consts.QuestionBankEvalPrompt, jdSkills, len(docs), docsText)
+	prompt := fmt.Sprintf(prompts.QuestionBankEval, jdSkills, len(docs), docsText)
 	messages := []*schema.Message{
 		schema.UserMessage(prompt),
 	}

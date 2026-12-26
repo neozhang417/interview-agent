@@ -14,6 +14,7 @@ import (
 	"github.com/google/uuid"
 
 	"interview-agent/internal/const"
+	"interview-agent/internal/prompts"
 )
 
 // ParseQuestionBank 解析非结构化题库文本为结构化题目
@@ -72,7 +73,7 @@ func ParseQuestionBank(ctx context.Context, chatModel model.BaseChatModel, rawTe
 
 // parseSegment 对单段文本调用 LLM 解析
 func parseSegment(ctx context.Context, chatModel model.BaseChatModel, text string) ([]ParsedQuestion, error) {
-	prompt := fmt.Sprintf(consts.QuestionParserPrompt, text)
+	prompt := fmt.Sprintf(prompts.QuestionParser, text)
 	messages := []*schema.Message{
 		schema.UserMessage(prompt),
 	}

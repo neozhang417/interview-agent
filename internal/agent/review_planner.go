@@ -17,9 +17,9 @@ import (
 	"github.com/cloudwego/eino/schema"
 
 	"interview-agent/common"
-	"interview-agent/internal/const"
 	"interview-agent/internal/entity"
 	"interview-agent/internal/mcp"
+	"interview-agent/internal/prompts"
 )
 
 // ReviewPlanner 复习规划 Agent —— 全项目唯一真正调用外部工具的 Agent，用 Eino ReAct 实现：
@@ -42,7 +42,7 @@ func (p *ReviewPlanner) SetGitHubSearcher(searcher *mcp.GitHubSearcher) {
 // Plan 根据评估报告生成复习计划
 func (p *ReviewPlanner) Plan(ctx context.Context, report *entity.EvaluationReport) (*entity.ReviewPlan, error) {
 	reportJSON, _ := sonic.ConfigStd.MarshalIndent(report, "", "  ")
-	userMsg := fmt.Sprintf(consts.ReviewPlanPrompt, string(reportJSON))
+	userMsg := fmt.Sprintf(prompts.ReviewPlan, string(reportJSON))
 
 	// 优先用 ReAct（带 GitHub 工具，由模型自主调用）；失败或无工具时降级为单轮生成
 	content, err := p.generateWithReactAgent(ctx, userMsg)
@@ -51,7 +51,7 @@ func (p *ReviewPlanner) Plan(ctx context.Context, report *entity.EvaluationRepor
 			slog.Warn("ReAct 执行失败，降级为单轮生成", "component", "review_planner", "error", err)
 		}
 		messages := []*schema.Message{
-			schema.SystemMessage(reviewPlannerInstruction),
+			schema.SystemMessage(prompts.ReviewPlannerSystem),
 			schema.UserMessage(userMsg),
 		}
 		resp, gErr := p.chatModel.Generate(ctx, messages)
@@ -93,7 +93,7 @@ func (p *ReviewPlanner) generateWithReactAgent(ctx context.Context, userMsg stri
 		ToolCallingModel: p.chatModel,
 		ToolsConfig:      compose.ToolsNodeConfig{Tools: []tool.BaseTool{ghTool}},
 		MessageModifier: func(_ context.Context, input []*schema.Message) []*schema.Message {
-			return append([]*schema.Message{schema.SystemMessage(reviewPlannerInstruction)}, input...)
+			return append([]*schema.Message{schema.SystemMessage(prompts.ReviewPlannerSystem)}, input...)
 		},
 	})
 	if err != nil {

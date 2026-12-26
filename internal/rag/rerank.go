@@ -15,6 +15,7 @@ import (
 	"github.com/cloudwego/eino/schema"
 
 	"interview-agent/internal/const"
+	"interview-agent/internal/prompts"
 )
 
 // Reranker 基于 LLM 的重排序器
@@ -66,9 +67,9 @@ func (r *Reranker) Rerank(ctx context.Context, query string, docs []*schema.Docu
 		docsText += fmt.Sprintf("[%s] %s\n", id, content)
 	}
 
-	prompt := consts.RerankPrompt
+	prompt := prompts.Rerank
 	if r.filter {
-		prompt = consts.RerankFilterPrompt
+		prompt = prompts.RerankFilter
 	}
 	prompt = fmt.Sprintf(prompt, query, docsText)
 	messages := []*schema.Message{

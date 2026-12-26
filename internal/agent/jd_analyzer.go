@@ -10,8 +10,8 @@ import (
 	"github.com/cloudwego/eino/schema"
 
 	"interview-agent/common"
-	"interview-agent/internal/const"
 	"interview-agent/internal/entity"
+	"interview-agent/internal/prompts"
 )
 
 // JDAnalyzer JD 分析 Agent，负责解析岗位描述并提取结构化信息
@@ -27,8 +27,8 @@ func NewJDAnalyzer(chatModel model.BaseChatModel) *JDAnalyzer {
 // Analyze 分析 JD 文本，返回结构化的分析结果
 func (a *JDAnalyzer) Analyze(ctx context.Context, jdText string) (*entity.JDAnalysis, error) {
 	messages := []*schema.Message{
-		schema.SystemMessage(jdAnalyzerPrompt),
-		schema.UserMessage(fmt.Sprintf(consts.AnalyzeJDPrompt, jdText)),
+		schema.SystemMessage(prompts.JDAnalyzerSystem),
+		schema.UserMessage(fmt.Sprintf(prompts.AnalyzeJD, jdText)),
 	}
 
 	resp, err := a.chatModel.Generate(ctx, messages)

@@ -10,8 +10,8 @@ import (
 	"github.com/cloudwego/eino/schema"
 
 	"interview-agent/common"
-	"interview-agent/internal/const"
 	"interview-agent/internal/entity"
+	"interview-agent/internal/prompts"
 )
 
 // ResumeMatcher 简历匹配 Agent，负责分析简历与 JD 的匹配度
@@ -31,8 +31,8 @@ func (m *ResumeMatcher) Match(ctx context.Context, jdAnalysis *entity.JDAnalysis
 	resumeSummary := formatResumeForMatching(resume)
 
 	messages := []*schema.Message{
-		schema.SystemMessage(resumeMatcherPrompt),
-		schema.UserMessage(fmt.Sprintf(consts.MatchResumePrompt, jdSummary, resumeSummary)),
+		schema.SystemMessage(prompts.ResumeMatcherSystem),
+		schema.UserMessage(fmt.Sprintf(prompts.MatchResume, jdSummary, resumeSummary)),
 	}
 
 	resp, err := m.chatModel.Generate(ctx, messages)

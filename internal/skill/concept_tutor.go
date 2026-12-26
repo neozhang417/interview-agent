@@ -11,6 +11,7 @@ import (
 
 	"interview-agent/common"
 	"interview-agent/internal/const"
+	"interview-agent/internal/prompts"
 	"interview-agent/internal/rag"
 )
 
@@ -203,7 +204,7 @@ func (c *ConceptTutorSkill) decomposeKeyPoints(ctx context.Context, topic, ragCo
 		ragSection = fmt.Sprintf("\n\n以下是从题库检索到的相关参考资料，请参考：\n%s", ragContext)
 	}
 
-	prompt := fmt.Sprintf(consts.ConceptOutlinePrompt, topic, ragSection)
+	prompt := fmt.Sprintf(prompts.ConceptOutline, topic, ragSection)
 
 	resp, err := c.chatModel.Generate(ctx, []*schema.Message{schema.UserMessage(prompt)})
 	if err != nil {
@@ -230,7 +231,7 @@ func (c *ConceptTutorSkill) explainPoint(ctx context.Context, topic, point, ragC
 		ragSection = fmt.Sprintf("\n\n参考资料：\n%s", ragContext)
 	}
 
-	prompt := fmt.Sprintf(consts.ConceptExplanationPrompt, topic, point, style, ragSection)
+	prompt := fmt.Sprintf(prompts.ConceptExplanation, topic, point, style, ragSection)
 
 	resp, err := c.chatModel.Generate(ctx, []*schema.Message{schema.UserMessage(prompt)})
 	if err != nil {

@@ -10,8 +10,8 @@ import (
 	"github.com/cloudwego/eino/schema"
 
 	"interview-agent/common"
-	"interview-agent/internal/const"
 	"interview-agent/internal/entity"
+	"interview-agent/internal/prompts"
 )
 
 // Evaluator 评估 Agent，负责生成面试评估报告
@@ -37,11 +37,11 @@ func (e *Evaluator) Evaluate(ctx context.Context, state *entity.InterviewState, 
 
 	terminatedNote := ""
 	if userTerminated {
-		terminatedNote = fmt.Sprintf(consts.TerminatedInterviewNote,
+		terminatedNote = fmt.Sprintf(prompts.TerminatedInterviewNote,
 			state.TotalQuestions, len(state.QAHistory))
 	}
 
-	userMsg := fmt.Sprintf(consts.EvaluateInterviewPrompt,
+	userMsg := fmt.Sprintf(prompts.EvaluateInterview,
 		position, candidateName, state.TotalQuestions, len(state.QAHistory),
 		func() string {
 			if userTerminated {
@@ -51,7 +51,7 @@ func (e *Evaluator) Evaluate(ctx context.Context, state *entity.InterviewState, 
 		}(), terminatedNote, qaText)
 
 	messages := []*schema.Message{
-		schema.SystemMessage(evaluatorPrompt),
+		schema.SystemMessage(prompts.EvaluatorSystem),
 		schema.UserMessage(userMsg),
 	}
 

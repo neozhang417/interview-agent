@@ -12,6 +12,7 @@ import (
 	"interview-agent/common"
 	"interview-agent/internal/const"
 	"interview-agent/internal/entity"
+	"interview-agent/internal/prompts"
 )
 
 // QuestionPlanner 出题规划 Agent
@@ -29,14 +30,14 @@ func (p *QuestionPlanner) PlanDirections(ctx context.Context, jd *entity.JDAnaly
 	jdJSON, _ := sonic.ConfigStd.MarshalIndent(jd, "", "  ")
 	matchJSON, _ := sonic.ConfigStd.MarshalIndent(match, "", "  ")
 
-	userMsg := fmt.Sprintf(consts.PlanDirectionsPrompt, string(jdJSON), string(matchJSON))
+	userMsg := fmt.Sprintf(prompts.PlanDirections, string(jdJSON), string(matchJSON))
 
 	if weakPoints != "" {
-		userMsg += fmt.Sprintf(consts.WeakPointsPrompt, weakPoints)
+		userMsg += fmt.Sprintf(prompts.WeakPoints, weakPoints)
 	}
 
 	messages := []*schema.Message{
-		schema.SystemMessage(directionPlannerPrompt),
+		schema.SystemMessage(prompts.DirectionPlannerSystem),
 		schema.UserMessage(userMsg),
 	}
 
@@ -76,11 +77,11 @@ func (p *QuestionPlanner) AssembleQuestions(ctx context.Context, jd *entity.JDAn
 		directionsText += "\n"
 	}
 
-	userMsg := fmt.Sprintf(consts.AssembleQuestionsPrompt,
+	userMsg := fmt.Sprintf(prompts.AssembleQuestions,
 		string(jdJSON), string(matchJSON), directionsText)
 
 	messages := []*schema.Message{
-		schema.SystemMessage(questionAssemblerPrompt),
+		schema.SystemMessage(prompts.QuestionAssemblerSystem),
 		schema.UserMessage(userMsg),
 	}
 

@@ -175,10 +175,15 @@ interview-agent/
 ├── internal/
 │   ├── app/                     # 命令分发、依赖装配、Web 启动、题库导入
 │   ├── const/                   # Go 常量（包名 consts）
-│   │   ├── *_prompts.go         # 按模块管理提示词模板
 │   │   ├── interview.go         # 难度、会话状态和题型
 │   │   ├── defaults.go          # 默认用户、题库分段和长期记忆参数
 │   │   └── rag.go               # 检索、向量存储和重排序参数
+│   ├── prompts/                 # 按模块管理 Markdown 提示词
+│   │   ├── prompts.go           # 嵌入并加载提示词
+│   │   ├── agent/               # Agent 系统消息和用户消息模板
+│   │   ├── loader/              # 题库解析和 JD 提取
+│   │   ├── rag/                 # 检索重排和质量评估
+│   │   └── skill/               # 专项练习与辅导
 │   ├── entity/                  # 按业务主题拆分的共享模型
 │   ├── eval/                    # 离线评估命令、数据集、指标和报告
 │   ├── storage/
@@ -187,8 +192,7 @@ interview-agent/
 │   │   ├── redis/               # 画像、会话缓存和题库文件哈希
 │   │   └── cache/               # 进程内存储
 │   ├── agent/                   # 7 个 Agent
-│   │   ├── prompts/             # 每份系统提示词一个 Markdown 文件
-│   │   ├── prompts.go           # 嵌入提示词并渲染面试上下文
+│   │   ├── prompts.go           # 渲染面试官的动态上下文
 │   │   ├── chat_agent.go
 │   │   ├── jd_analyzer.go
 │   │   ├── resume_matcher.go
@@ -242,15 +246,13 @@ interview-agent/
 
 ## 修改提示词
 
-Go 代码使用的提示词模板按模块放在 [internal/const/](internal/const/) 下的 `*_prompts.go` 文件中。例如，题库解析使用 [loader_prompts.go](internal/const/loader_prompts.go) 中的 `QuestionParserPrompt`。修改时请保留 `%s`、`%d` 等占位符的类型和顺序。
+在 [internal/prompts/](internal/prompts/) 下按模块编辑 Markdown 文件，每份提示词一个文件。[prompts.go](internal/prompts/prompts.go) 用 `go:embed` 将它们编入程序，启动时统一换行并去掉首尾空白。拼接片段需要的额外换行由加载代码保留。
 
-### Agent 系统提示词
+- 系统消息和用户消息分别维护。例如 [jd_analyzer.md](internal/prompts/agent/jd_analyzer.md) 定义分析规则，[analyze_jd.md](internal/prompts/agent/analyze_jd.md) 负责插入待分析的 JD。
+- 使用 `fmt.Sprintf` 的模板（如 [question_parser.md](internal/prompts/loader/question_parser.md)）要保留 `%s`、`%d`、`%.0f` 等占位符的类型和顺序，正文中的百分号写成 `%%`。结构化输出要保留 JSON 字段名。
+- [interviewer.md](internal/prompts/agent/interviewer.md) 使用 Go 的 `text/template`，提问、流式提问和追问共用此模板。请保留岗位、题号、总题数、难度变量和控制候选人画像的 `{{if .CandidateProfile}}…{{end}}`。
 
-在 [internal/agent/prompts/](internal/agent/prompts/) 编辑对应的 `.md` 文件。文件正文会直接发给模型，请保留结构化输出的 JSON 字段名。出题规划分为两个阶段，`direction_planner.md` 规划考点，`question_assembler.md` 生成题目。
-
-只有 [interviewer.md](internal/agent/prompts/interviewer.md) 使用 Go 模板。提问、流式提问和追问共用这份模板。编辑时保留岗位、题号、总题数和难度变量，以及控制候选人画像显示的 `{{if .CandidateProfile}}…{{end}}`。
-
-修改后运行 `go test ./internal/agent` 检查提示词。提示词由 `go:embed` 编入程序，重新运行 `./start.sh` 时，Go 构建缓存会检测源码和提示词变化。使用 Docker 时需重新构建镜像并启动新容器。
+新增提示词时，在对应模块创建 `.md` 并在 `prompts.go` 注册。修改后运行 `go test ./internal/prompts ./internal/agent`，再重新构建程序或 Docker 镜像使变更生效。
 
 ## 运行时调用链（推荐阅读顺序）
 
