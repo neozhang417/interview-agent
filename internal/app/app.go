@@ -9,7 +9,6 @@ import (
 	goredis "github.com/redis/go-redis/v9"
 
 	"interview-agent/internal/config"
-	"interview-agent/internal/console"
 	"interview-agent/internal/const"
 	"interview-agent/internal/eval"
 	"interview-agent/internal/graph"
@@ -27,7 +26,7 @@ func Run(ctx context.Context, args []string) error {
 		return startWeb(ctx)
 	}
 
-	console.Stdout.Info("=== InterviewAgent - AI 模拟面试系统 ===\n\n")
+	fmt.Print("=== InterviewAgent - AI 模拟面试系统 ===\n\n")
 	switch args[0] {
 	case "load-data":
 		return loadData(ctx, args[1:])
@@ -106,7 +105,7 @@ func startWeb(ctx context.Context) error {
 }
 
 func printUsage() {
-	console.Stdout.Info(`用法: interview-agent [command]
+	fmt.Print(`用法: interview-agent [command]
 
 可用命令:
   web               启动 Web 服务（默认，提供 HTTP 和 WebSocket API）

@@ -163,7 +163,7 @@ npm run dev
 ```bash
 go run .                  # 默认启动 Web 服务，等同于 go run . web
 go run . load-data <file> # 加载单个题库文件到 Milvus
-go run . eval -h          # 查看 RAG 离线评估参数（-user 可指定评估索引命名空间，默认 eval_user）
+go run . eval -h          # 查看 RAG 离线评估参数（路径由参数传入，-user 默认 eval_user）
 ```
 
 ## 项目结构
@@ -439,7 +439,7 @@ JD/简历附件在 `chat` / `start_interview` 中用 `[FILE:filename]base64` 形
 
 ### 运行日志
 
-应用统一使用 Go 标准库 `log/slog`。运行日志由默认记录器写入标准错误。命令帮助、导入结果和评估摘要由 `internal/console` 原样写入标准输出，不受日志级别和格式影响。
+运行日志由 Go 标准库 `log/slog` 的默认记录器写入标准错误。命令帮助、导入结果和评估摘要直接写入标准输出，不受日志级别和格式影响。
 
 本地排查问题时可以用 `LOG_LEVEL=debug go run . web` 查看分段解析、检索和难度调整记录。部署时可以设置 `LOG_FORMAT=json`，每条日志占一行，按 `level`、`component` 等字段筛选。
 

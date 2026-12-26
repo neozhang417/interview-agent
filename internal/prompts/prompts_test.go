@@ -41,6 +41,7 @@ func TestPromptFormats(t *testing.T) {
 		{EvaluateInterview, []any{"岗位", "姓名", 10, 3, "状态", "说明", "问答"}},
 		{QuestionParser, []any{"题库"}},
 		{Rerank, []any{"查询", "文档"}},
+		{RerankFilter, []any{"查询", "文档"}},
 		{RAGEval, []any{"问题", "文档", "答案"}},
 		{QuestionBankEval, []any{"技能", 2, "文档"}},
 		{TechCompare, []any{"主题", "参考"}},

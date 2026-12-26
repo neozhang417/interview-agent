@@ -22,9 +22,10 @@ import (
 type Reranker struct {
 	chatModel model.BaseChatModel
 	topK      int
+	filter    bool // 过滤式：只保留 LLM 返回的 ID，丢弃其余候选
 }
 
-// NewReranker 创建 LLM 重排序器
+// NewReranker 创建 LLM 重排序器（全量重排：LLM 漏掉/误删的候选补在末尾，不缩小召回集合）
 func NewReranker(chatModel model.BaseChatModel, topK int) *Reranker {
 	if topK <= 0 {
 		topK = 5
@@ -33,6 +34,14 @@ func NewReranker(chatModel model.BaseChatModel, topK int) *Reranker {
 		chatModel: chatModel,
 		topK:      topK,
 	}
+}
+
+// NewFilterReranker 创建「过滤式」LLM 重排序器：只保留 LLM 判定为相关的文档，丢弃其余候选。
+// 与 NewReranker（全量重排）共用同一结构，仅切换 filter 行为，可插拔地做 A/B 对比。
+func NewFilterReranker(chatModel model.BaseChatModel, topK int) *Reranker {
+	r := NewReranker(chatModel, topK)
+	r.filter = true
+	return r
 }
 
 // Rerank 对文档列表进行重排序
@@ -58,7 +67,11 @@ func (r *Reranker) Rerank(ctx context.Context, query string, docs []*schema.Docu
 		docsText += fmt.Sprintf("[%s] %s\n", id, content)
 	}
 
-	prompt := fmt.Sprintf(prompts.Rerank, query, docsText)
+	prompt := prompts.Rerank
+	if r.filter {
+		prompt = prompts.RerankFilter
+	}
+	prompt = fmt.Sprintf(prompt, query, docsText)
 	messages := []*schema.Message{
 		schema.UserMessage(prompt),
 	}
@@ -84,9 +97,7 @@ func (r *Reranker) Rerank(ctx context.Context, query string, docs []*schema.Docu
 		return docs, nil
 	}
 
-	// 按 LLM 排序重组；LLM 漏掉/误删的按原召回顺序补在末尾，保证不丢任何候选——
-	// 这是「全量重排、绝不过滤」的代码层兜底：rerank 只改善排序、不缩小召回集合，
-	// 避免「过滤式 rerank」误删相关题拉低 Recall（实测整体 0.7567→0.6533）。
+	// 按 LLM 排序重组。
 	result := make([]*schema.Document, 0, len(docs))
 	seen := make(map[string]bool)
 	for _, id := range rankedIDs {
@@ -95,18 +106,23 @@ func (r *Reranker) Rerank(ctx context.Context, query string, docs []*schema.Docu
 			result = append(result, doc)
 		}
 	}
-	for i, doc := range docs {
-		id := doc.ID
-		if id == "" {
-			id = fmt.Sprintf("doc_%d", i)
-		}
-		if !seen[id] {
-			seen[id] = true
-			result = append(result, doc)
+	if !r.filter {
+		// 全量重排：LLM 漏掉/误删的按原召回顺序补在末尾，保证不丢任何候选——
+		// 这是「全量重排、绝不过滤」的代码层兜底：rerank 只改善排序、不缩小召回集合，
+		// 避免「过滤式 rerank」误删相关题拉低 Recall（实测整体 0.7567→0.6533）。
+		for i, doc := range docs {
+			id := doc.ID
+			if id == "" {
+				id = fmt.Sprintf("doc_%d", i)
+			}
+			if !seen[id] {
+				seen[id] = true
+				result = append(result, doc)
+			}
 		}
 	}
 
-	// 截断到 topK（先全量重排，再截断）
+	// 截断到 topK（先重组，再截断）
 	if len(result) > r.topK {
 		result = result[:r.topK]
 	}

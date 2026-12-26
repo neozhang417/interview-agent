@@ -49,6 +49,7 @@ var (
 	ExtractJDPrefix = mustLoad("loader/extract_jd_prefix.md") + "\n"
 
 	Rerank           = mustLoad("rag/rerank.md")
+	RerankFilter     = mustLoad("rag/rerank_filter.md")
 	RAGEval          = mustLoad("rag/rag_eval.md")
 	QuestionBankEval = mustLoad("rag/question_bank_eval.md")
 

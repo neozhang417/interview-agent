@@ -12,7 +12,6 @@ import (
 	"github.com/bytedance/sonic"
 
 	"interview-agent/internal/config"
-	"interview-agent/internal/console"
 	"interview-agent/internal/entity"
 	"interview-agent/internal/loader"
 )
@@ -105,14 +104,14 @@ func prepareIndex(ctx context.Context, questionsDir, manifestPath, evalUser stri
 		return err
 	}
 
-	console.Stdout.Info("\n======== Prepare 完成 ========\n")
-	console.Stdout.Info(fmt.Sprintf("题目总数:   %d\n", len(allEntries)))
+	fmt.Print("\n======== Prepare 完成 ========\n")
+	fmt.Printf("题目总数:   %d\n", len(allEntries))
 	for topic, count := range topicCounter {
-		console.Stdout.Info(fmt.Sprintf("  %s: %d 道\n", topic, count))
+		fmt.Printf("  %s: %d 道\n", topic, count)
 	}
-	console.Stdout.Info(fmt.Sprintf("Manifest:   %s\n", manifestPath))
-	console.Stdout.Info(fmt.Sprintf("评估用户:   %s\n", evalUser))
-	console.Stdout.Info("\n下一步：基于 manifest 中的 ID 标注评估数据集 data/eval/dataset_v1.json\n")
+	fmt.Printf("Manifest:   %s\n", manifestPath)
+	fmt.Printf("评估用户:   %s\n", evalUser)
+	fmt.Print("\n下一步：基于 manifest 中的 ID 标注评估数据集 data/eval/dataset_v1.json\n")
 	return nil
 }
 
