@@ -6,9 +6,9 @@ import (
 	"errors"
 	"flag"
 	"io"
+	"os"
 	"strings"
 
-	"interview-agent/internal/console"
 	"interview-agent/internal/const"
 )
 
@@ -28,10 +28,8 @@ func Run(ctx context.Context, args []string) error {
 	sampleCount := fs.Int("sample-count", 50, "自动生成数据集的样本数量（仅 --gen-dataset 使用）")
 	evalUser := fs.String("user", consts.EvalUserID, "评估数据在 Milvus/BM25 中使用的 user_id 命名空间，不同实验版本可用不同值隔离")
 	if err := fs.Parse(args); err != nil {
-		var usage strings.Builder
-		fs.SetOutput(&usage)
+		fs.SetOutput(os.Stdout)
 		fs.Usage()
-		console.Stdout.Info(usage.String())
 		if errors.Is(err, flag.ErrHelp) {
 			return nil
 		}

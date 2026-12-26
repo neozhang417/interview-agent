@@ -9,7 +9,6 @@ import (
 
 	"github.com/bytedance/sonic"
 
-	"interview-agent/internal/console"
 	"interview-agent/internal/const"
 )
 
@@ -88,8 +87,8 @@ func generateDataset(manifestPath, datasetPath string, targetCount int) error {
 		return err
 	}
 
-	console.Stdout.Info("\n======== 评估数据集生成完成 ========\n")
-	console.Stdout.Info(fmt.Sprintf("样本总数:   %d\n", len(samples)))
+	fmt.Print("\n======== 评估数据集生成完成 ========\n")
+	fmt.Printf("样本总数:   %d\n", len(samples))
 	for _, t := range topics {
 		displayName := topicDisplayName(t)
 		count := 0
@@ -98,10 +97,10 @@ func generateDataset(manifestPath, datasetPath string, targetCount int) error {
 				count++
 			}
 		}
-		console.Stdout.Info(fmt.Sprintf("  %s: %d 条\n", displayName, count))
+		fmt.Printf("  %s: %d 条\n", displayName, count)
 	}
-	console.Stdout.Info(fmt.Sprintf("输出路径:   %s\n", datasetPath))
-	console.Stdout.Info("\n下一步：运行 go run . eval -note baseline 执行评估\n")
+	fmt.Printf("输出路径:   %s\n", datasetPath)
+	fmt.Print("\n下一步：运行 go run . eval -note baseline 执行评估\n")
 	return nil
 }
 

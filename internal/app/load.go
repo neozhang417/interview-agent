@@ -9,7 +9,6 @@ import (
 	"strings"
 
 	"interview-agent/internal/config"
-	"interview-agent/internal/console"
 	"interview-agent/internal/const"
 	"interview-agent/internal/loader"
 	"interview-agent/internal/rag"
@@ -35,7 +34,7 @@ func loadData(ctx context.Context, args []string) error {
 		if err := store.LoadQuestionsFromFile(ctx, consts.DefaultUserID, path); err != nil {
 			return err
 		}
-		console.Stdout.Info("加载完成！\n")
+		fmt.Print("加载完成！\n")
 		return nil
 	}
 
@@ -55,7 +54,7 @@ func loadData(ctx context.Context, args []string) error {
 	if loaded == 0 {
 		return errors.New("所有题库文件均加载失败")
 	}
-	console.Stdout.Info(fmt.Sprintf("\n题库加载完成！成功加载 %d 个文件\n", loaded))
+	fmt.Printf("\n题库加载完成！成功加载 %d 个文件\n", loaded)
 	return nil
 }
 
@@ -82,14 +81,14 @@ func loadUnstructuredQuestions(ctx context.Context, cfg *config.Config, milvusSt
 	}
 
 	// 4. 输出解析结果
-	console.Stdout.Info(fmt.Sprintf("\n题库解析完成：\n  - 识别题目：%d 道\n  - 成功校验：%d 道\n  - 校验失败：%d 道\n",
-		result.Total, result.Success, result.Failed))
+	fmt.Printf("\n题库解析完成：\n  - 识别题目：%d 道\n  - 成功校验：%d 道\n  - 校验失败：%d 道\n",
+		result.Total, result.Success, result.Failed)
 	for _, e := range result.Errors {
 		slog.Warn("题目校验失败", "component", "load_data", "index", e.Index, "reason", e.Reason)
 	}
 
 	if result.Success == 0 {
-		console.Stdout.Info("\n无有效题目，退出。\n")
+		fmt.Print("\n无有效题目，退出。\n")
 		return nil
 	}
 
@@ -98,6 +97,6 @@ func loadUnstructuredQuestions(ctx context.Context, cfg *config.Config, milvusSt
 	if err := milvusStore.LoadParsedQuestions(ctx, consts.DefaultUserID, "cli_import", result.Questions); err != nil {
 		return err
 	}
-	console.Stdout.Info(fmt.Sprintf("题库导入完成！成功录入 %d 道题目\n", result.Success))
+	fmt.Printf("题库导入完成！成功录入 %d 道题目\n", result.Success)
 	return nil
 }

@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"interview-agent/internal/config"
-	"interview-agent/internal/console"
 	"interview-agent/internal/const"
 	"interview-agent/internal/rag"
 )
@@ -105,7 +104,7 @@ func execute(ctx context.Context, datasetPath, outDir, note string, skipRerank b
 		return err
 	}
 
-	console.Stdout.Info(fmt.Sprintf(`
+	fmt.Printf(`
 ======== 评估完成 ========
 样本数:     %d
 耗时:       %s
@@ -115,6 +114,6 @@ MRR:        %.4f
 
 JSON 报告:     %s
 Markdown 报告: %s
-`, report.SampleCount, report.Duration, report.Overall.RecallAt10, report.Overall.RecallAt20, report.Overall.MRR, jsonPath, mdPath))
+`, report.SampleCount, report.Duration, report.Overall.RecallAt10, report.Overall.RecallAt20, report.Overall.MRR, jsonPath, mdPath)
 	return nil
 }
