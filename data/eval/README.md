@@ -10,7 +10,7 @@
 ```text
 data/eval/
 ├── README.md                  # 本文件：标注规范 + 评估流程
-├── dataset_v1.sample.json     # 5 条示例样本，对照学习标注格式
+├── dataset_example.json       # 5 条示例样本，对照学习标注格式
 └── v1/                        # 版本号 1 的实验数据（expr.sh 1 的产物）
     ├── manifest_v1.json       # 题目清单 + 完整内容 + 参考答案 + ID
     ├── dataset_v1.json        # 正式评估数据集（50 条）
@@ -234,7 +234,7 @@ go run . eval --gen-dataset -manifest data/eval/v1/manifest_v1.json -dataset dat
 
 **成功标志**：生成/覆盖 `data/eval/v1/dataset_v1.json`。
 
-> 自动生成适合快速跑通流程。要得到可信的评测结论，建议基于 manifest 人工挑选 query 并标注 `relevant_doc_ids`，可以参考 `dataset_v1.sample.json`。
+> 自动生成适合快速跑通流程。要得到可信的评测结论，建议基于 manifest 人工挑选 query 并标注 `relevant_doc_ids`，可以参考 `dataset_example.json`。
 
 ### Step 3：执行评估，生成报告
 
