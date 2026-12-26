@@ -5,7 +5,7 @@ import "time"
 
 const (
 	DefaultUserID           = "default_user"
-	EvalUserID              = "eval_user" // 隔离评估数据和业务数据
+	EvalUserID              = "eval_user" // 评估默认命名空间；多版本由 eval -user 覆盖（expr.sh 传 eval_user_v<版本号>）
 	QuestionSegmentMaxBytes = 25000       // 分段时为提示词和模型输出预留空间
 )
 

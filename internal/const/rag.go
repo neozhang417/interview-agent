@@ -18,3 +18,17 @@ const (
 
 // RerankEndpoint DashScope 文本排序（cross-encoder）原生 API 地址。
 const RerankEndpoint = "https://dashscope.aliyuncs.com/api/v1/services/rerank/text-rerank/text-rerank"
+
+// Reranker 类型（对应 .env 的 RERANKER_TYPE，评估命令与线上流程共用）
+const (
+	RerankerNone         = "none"
+	RerankerCrossEncoder = "cross-encoder"
+	RerankerLLM          = "llm"
+	RerankerLLMFilter    = "llm-filter" // 过滤式 LLM 重排，仅离线评估使用
+)
+
+// 多路召回拼接顺序（对应 eval -order）
+const (
+	FusionVectorFirst = "vector-first"
+	FusionBM25First   = "bm25-first"
+)

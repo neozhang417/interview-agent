@@ -12,6 +12,7 @@ import (
 
 	"github.com/cloudwego/eino/schema"
 
+	"interview-agent/internal/const"
 	"interview-agent/internal/rag"
 )
 
@@ -23,6 +24,7 @@ type RunEvaluationConfig struct {
 	BM25Manager *rag.BM25Manager
 	Reranker    rag.RerankStrategy // 重排策略（llm / cross-encoder / none，可切换）
 	RAGConfig   RAGConfig          // 用于报告快照，便于 A/B 对比
+	FusionOrder string             // 拼接去重顺序："vector-first"（默认）/ "bm25-first"
 }
 
 // LoadEvalDataset 从 JSON 文件加载评估数据集
@@ -87,34 +89,42 @@ func RunEvaluation(ctx context.Context, cfg *RunEvaluationConfig) (*EvalReport, 
 }
 
 // retrieveForEval 汇合 Milvus 和 BM25 结果，按 ID 去重后应用可选的重排器。
+// 拼接顺序由 cfg.FusionOrder 控制：vector-first（向量在前）/ bm25-first（BM25 在前）。
 func retrieveForEval(ctx context.Context, cfg *RunEvaluationConfig, query string) ([]*schema.Document, error) {
-	var docs []*schema.Document
-	seen := make(map[string]bool)
-
+	var milvusDocs, bm25Docs []*schema.Document
 	if cfg.MilvusStore != nil {
-		milvusDocs, err := cfg.MilvusStore.RetrieveByUser(ctx, cfg.UserID, query)
+		var err error
+		milvusDocs, err = cfg.MilvusStore.RetrieveByUser(ctx, cfg.UserID, query)
 		if err != nil {
 			slog.Warn("Milvus 检索失败", "component", "eval", "error", err)
 		}
-		for _, d := range milvusDocs {
-			if !seen[d.ID] {
-				seen[d.ID] = true
-				docs = append(docs, d)
-			}
-		}
 	}
 	if cfg.BM25Manager != nil {
-		bm25Docs, err := cfg.BM25Manager.Retrieve(ctx, cfg.UserID, query)
+		var err error
+		bm25Docs, err = cfg.BM25Manager.Retrieve(ctx, cfg.UserID, query)
 		if err != nil {
 			slog.Warn("BM25 检索失败", "component", "eval", "error", err)
 		}
-		for _, d := range bm25Docs {
+	}
+
+	var docs []*schema.Document
+	seen := make(map[string]bool)
+	appendDocs := func(list []*schema.Document) {
+		for _, d := range list {
 			if !seen[d.ID] {
 				seen[d.ID] = true
 				docs = append(docs, d)
 			}
 		}
 	}
+	if cfg.FusionOrder == consts.FusionBM25First {
+		appendDocs(bm25Docs)
+		appendDocs(milvusDocs)
+	} else {
+		appendDocs(milvusDocs)
+		appendDocs(bm25Docs)
+	}
+
 	if cfg.Reranker != nil && len(docs) > 1 {
 		reranked, err := cfg.Reranker.Rerank(ctx, query, docs)
 		if err == nil && len(reranked) > 0 {

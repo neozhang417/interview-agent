@@ -112,7 +112,7 @@ func prepareIndex(ctx context.Context, questionsDir, manifestPath, evalUser stri
 	}
 	console.Stdout.Info(fmt.Sprintf("Manifest:   %s\n", manifestPath))
 	console.Stdout.Info(fmt.Sprintf("评估用户:   %s\n", evalUser))
-	console.Stdout.Info("\n下一步：基于 manifest 中的 ID 标注评估数据集 data/eval/dataset_v1.json\n")
+	console.Stdout.Info("\n下一步：运行 eval --gen-dataset 生成评估数据集，或基于 manifest 中的 ID 人工标注\n")
 	return nil
 }
 
