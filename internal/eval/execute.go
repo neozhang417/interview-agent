@@ -14,7 +14,7 @@ import (
 	"interview-agent/internal/rag"
 )
 
-func execute(ctx context.Context, datasetPath, outDir, note string, skipRerank bool, manifestPath, evalUser string) error {
+func execute(ctx context.Context, datasetPath, outDir, note string, skipRerank bool, manifestPath, evalUser string, vectorTopK, bm25TopK, rerankTopN int, fusionOrder string) error {
 	// 加载评估数据集
 	samples, err := LoadEvalDataset(datasetPath)
 	if err != nil {
@@ -29,11 +29,11 @@ func execute(ctx context.Context, datasetPath, outDir, note string, skipRerank b
 		return err
 	}
 
-	bm25Manager := rag.NewBM25Manager(consts.EvalTopK)
+	bm25Manager := rag.NewBM25Manager(bm25TopK)
 	if err := loadBM25FromManifest(bm25Manager, manifestPath, evalUser); err != nil {
 		return err
 	}
-	milvusStore, err := config.NewMilvusStore(ctx, cfg, consts.EvalTopK)
+	milvusStore, err := config.NewMilvusStore(ctx, cfg, vectorTopK)
 	if err != nil {
 		return err
 	}
@@ -41,20 +41,28 @@ func execute(ctx context.Context, datasetPath, outDir, note string, skipRerank b
 
 	// 初始化 Reranker（可关闭以做 A/B）
 	var reranker rag.RerankStrategy
-	rerankerType := "none"
-	if !skipRerank && cfg.LLM.RerankerType != "none" {
+	rerankerType := consts.RerankerNone
+	if !skipRerank && cfg.LLM.RerankerType != consts.RerankerNone {
 		switch cfg.LLM.RerankerType {
-		case "cross-encoder":
-			reranker = rag.NewCrossEncoderReranker(cfg.LLM.APIKey, cfg.LLM.RerankModel, consts.EvalTopK)
-			rerankerType = "cross-encoder"
+		case consts.RerankerCrossEncoder:
+			reranker = rag.NewCrossEncoderReranker(cfg.LLM.APIKey, cfg.LLM.RerankModel, rerankTopN)
+			rerankerType = consts.RerankerCrossEncoder
 			logger.Info("重排器就绪", "type", rerankerType, "model", cfg.LLM.RerankModel)
+		case consts.RerankerLLMFilter:
+			chatModel, err := config.NewChatModel(ctx, cfg)
+			if err != nil {
+				return err
+			}
+			reranker = rag.NewFilterReranker(chatModel, rerankTopN)
+			rerankerType = consts.RerankerLLMFilter
+			logger.Info("重排器就绪", "type", rerankerType, "model", cfg.LLM.Model)
 		default:
 			chatModel, err := config.NewChatModel(ctx, cfg)
 			if err != nil {
 				return err
 			}
-			reranker = rag.NewReranker(chatModel, consts.EvalTopK)
-			rerankerType = "llm"
+			reranker = rag.NewReranker(chatModel, rerankTopN)
+			rerankerType = consts.RerankerLLM
 			logger.Info("重排器就绪", "type", rerankerType, "model", cfg.LLM.Model)
 		}
 	} else {
@@ -65,12 +73,13 @@ func execute(ctx context.Context, datasetPath, outDir, note string, skipRerank b
 	ragCfg := RAGConfig{
 		EmbeddingModel: cfg.LLM.EmbeddingModel,
 		VectorDim:      consts.VectorDimension,
-		VectorTopK:     consts.EvalTopK,
-		BM25TopK:       consts.EvalTopK,
+		VectorTopK:     vectorTopK,
+		BM25TopK:       bm25TopK,
 		BM25K1:         1.5,
 		BM25B:          0.75,
 		RerankerType:   rerankerType,
-		RerankTopN:     consts.EvalTopK,
+		RerankTopN:     rerankTopN,
+		FusionOrder:    fusionOrder,
 		Note:           note,
 	}
 
@@ -83,6 +92,7 @@ func execute(ctx context.Context, datasetPath, outDir, note string, skipRerank b
 		BM25Manager: bm25Manager,
 		Reranker:    reranker,
 		RAGConfig:   ragCfg,
+		FusionOrder: fusionOrder,
 	})
 	if err != nil {
 		return err

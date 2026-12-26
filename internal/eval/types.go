@@ -51,7 +51,8 @@ type RAGConfig struct {
 	BM25B          float64 `json:"bm25_b,omitempty"`
 	RerankerType   string  `json:"reranker_type,omitempty"` // "llm" / "gte-rerank" / "none"
 	RerankTopN     int     `json:"rerank_top_n,omitempty"`
-	Note           string  `json:"note,omitempty"` // 实验备注，如 "baseline" / "调 BM25 k1 到 1.2"
+	FusionOrder    string  `json:"fusion_order,omitempty"` // 拼接顺序：vector-first / bm25-first
+	Note           string  `json:"note,omitempty"`         // 实验备注，如 "baseline" / "调 BM25 k1 到 1.2"
 }
 
 // EvalReport 一次评估运行的完整报告

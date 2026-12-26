@@ -5,6 +5,8 @@ import (
 	"errors"
 	"os"
 	"strconv"
+
+	"interview-agent/internal/const"
 )
 
 // Config 全局配置
@@ -84,7 +86,7 @@ func Load() (*Config, error) {
 			BaseURL:        getEnvDefault("LLM_BASE_URL", "https://dashscope.aliyuncs.com/compatible-mode/v1"),
 			Model:          getEnvDefault("LLM_MODEL", "qwen-plus"),
 			EmbeddingModel: getEnvDefault("EMBEDDING_MODEL", "text-embedding-v3"),
-			RerankerType:   getEnvDefault("RERANKER_TYPE", "cross-encoder"),
+			RerankerType:   getEnvDefault("RERANKER_TYPE", consts.RerankerCrossEncoder),
 			RerankModel:    getEnvDefault("RERANK_MODEL", "gte-rerank-v2"),
 		},
 		Milvus: MilvusConfig{

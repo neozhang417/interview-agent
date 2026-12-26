@@ -28,6 +28,10 @@ func Run(ctx context.Context, args []string) error {
 	manifestPath := fs.String("manifest", "", "manifest 输出/读取路径（由调用方传入，如 expr.sh）")
 	sampleCount := fs.Int("sample-count", 50, "自动生成数据集的样本数量（仅 --gen-dataset 使用）")
 	evalUser := fs.String("user", consts.EvalUserID, "评估数据在 Milvus/BM25 中使用的 user_id 命名空间，不同实验版本可用不同值隔离")
+	vectorTopK := fs.Int("vector-topk", consts.EvalTopK, "Milvus 向量检索返回条数")
+	bm25TopK := fs.Int("bm25-topk", consts.EvalTopK, "BM25 关键词检索返回条数")
+	rerankTopN := fs.Int("rerank-topn", consts.EvalTopK, "重排后截断条数")
+	fusionOrder := fs.String("order", consts.FusionVectorFirst, "多路召回拼接顺序：vector-first（向量先）/ bm25-first（BM25 先）")
 	if err := fs.Parse(args); err != nil {
 		var usage strings.Builder
 		fs.SetOutput(&usage)
@@ -41,6 +45,9 @@ func Run(ctx context.Context, args []string) error {
 
 	if strings.TrimSpace(*evalUser) == "" {
 		return errors.New("eval: -user 不能为空")
+	}
+	if *fusionOrder != consts.FusionVectorFirst && *fusionOrder != consts.FusionBM25First {
+		return fmt.Errorf("eval: -order 只能是 vector-first 或 bm25-first，当前 %q", *fusionOrder)
 	}
 
 	requirePath := func(name, value string) error {
@@ -74,6 +81,6 @@ func Run(ctx context.Context, args []string) error {
 		if err := requirePath("-out", *outDir); err != nil {
 			return err
 		}
-		return execute(ctx, *datasetPath, *outDir, *note, *skipRerank, *manifestPath, *evalUser)
+		return execute(ctx, *datasetPath, *outDir, *note, *skipRerank, *manifestPath, *evalUser, *vectorTopK, *bm25TopK, *rerankTopN, *fusionOrder)
 	}
 }

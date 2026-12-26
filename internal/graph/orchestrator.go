@@ -11,6 +11,7 @@ import (
 	"github.com/cloudwego/eino/compose"
 
 	"interview-agent/internal/agent"
+	"interview-agent/internal/const"
 	"interview-agent/internal/entity"
 	"interview-agent/internal/mcp"
 	"interview-agent/internal/memory"
@@ -64,9 +65,9 @@ func newReranker(cfg *OrchestratorConfig) rag.RerankStrategy {
 		rerankerType = os.Getenv("RERANKER_TYPE")
 	}
 	switch rerankerType {
-	case "llm":
+	case consts.RerankerLLM:
 		return rag.NewReranker(cfg.ChatModel, 10)
-	case "none":
+	case consts.RerankerNone:
 		return rag.NewNoneReranker(10)
 	default: // cross-encoder（含空值/未知值，默认策略）
 		apiKey := cfg.APIKey
