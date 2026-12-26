@@ -7,9 +7,9 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"os"
 	"strings"
 
-	"interview-agent/internal/console"
 	"interview-agent/internal/const"
 )
 
@@ -33,10 +33,8 @@ func Run(ctx context.Context, args []string) error {
 	rerankTopN := fs.Int("rerank-topn", consts.EvalTopK, "重排后截断条数")
 	fusionOrder := fs.String("order", consts.FusionVectorFirst, "多路召回拼接顺序：vector-first（向量先）/ bm25-first（BM25 先）")
 	if err := fs.Parse(args); err != nil {
-		var usage strings.Builder
-		fs.SetOutput(&usage)
+		fs.SetOutput(os.Stdout)
 		fs.Usage()
-		console.Stdout.Info(usage.String())
 		if errors.Is(err, flag.ErrHelp) {
 			return nil
 		}
