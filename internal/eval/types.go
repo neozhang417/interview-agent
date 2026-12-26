@@ -4,7 +4,7 @@ import "time"
 
 // EvalSample 一条评估样本（评估数据集中的一行）
 //
-// 用法：人工标注后写入 data/eval/dataset_v1.json，由 RunEvaluation 读取使用。
+// 用法：人工标注后写入对应版本的 dataset_v<版本号>.json，由 RunEvaluation 读取使用。
 // 字段定义和标注规范见 data/eval/README.md。
 type EvalSample struct {
 	ID             string   `json:"id"`               // 样本唯一 ID，如 "eval_001"
@@ -51,7 +51,8 @@ type RAGConfig struct {
 	BM25B          float64 `json:"bm25_b,omitempty"`
 	RerankerType   string  `json:"reranker_type,omitempty"` // "llm" / "gte-rerank" / "none"
 	RerankTopN     int     `json:"rerank_top_n,omitempty"`
-	Note           string  `json:"note,omitempty"` // 实验备注，如 "baseline" / "调 BM25 k1 到 1.2"
+	FusionOrder    string  `json:"fusion_order,omitempty"` // 拼接顺序：vector-first / bm25-first
+	Note           string  `json:"note,omitempty"`         // 实验备注，如 "baseline" / "调 BM25 k1 到 1.2"
 }
 
 // EvalReport 一次评估运行的完整报告

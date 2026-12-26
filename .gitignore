@@ -19,6 +19,9 @@ bin/
 # ===== 本地部署配置（不随仓库分发）=====
 docker-compose.yml
 
+# ===== 评估实验产物（expr.sh 生成，不入库）=====
+data/eval/v*/
+
 # ===== IDE =====
 .idea/
 .vscode/

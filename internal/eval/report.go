@@ -78,6 +78,9 @@ func renderConfig(b *strings.Builder, r *EvalReport) {
 	if c.RerankTopN > 0 {
 		b.WriteString(fmt.Sprintf("| RerankTopN | %d |\n", c.RerankTopN))
 	}
+	if c.FusionOrder != "" {
+		b.WriteString(fmt.Sprintf("| FusionOrder | %s |\n", c.FusionOrder))
+	}
 	if c.Note != "" {
 		b.WriteString(fmt.Sprintf("| Note | %s |\n", c.Note))
 	}
