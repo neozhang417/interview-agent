@@ -4,7 +4,7 @@ import "time"
 
 // EvalSample 一条评估样本（评估数据集中的一行）
 //
-// 用法：人工标注后写入 data/eval/v1/dataset_v1.json，由 RunEvaluation 读取使用。
+// 用法：人工标注后写入对应版本的 dataset_v<版本号>.json，由 RunEvaluation 读取使用。
 // 字段定义和标注规范见 data/eval/README.md。
 type EvalSample struct {
 	ID             string   `json:"id"`               // 样本唯一 ID，如 "eval_001"

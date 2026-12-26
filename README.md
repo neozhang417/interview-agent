@@ -163,7 +163,7 @@ npm run dev
 ```bash
 go run .                  # 默认启动 Web 服务，等同于 go run . web
 go run . load-data <file> # 加载单个题库文件到 Milvus
-go run . eval -h          # 查看 RAG 离线评估参数（-user 可指定评估索引命名空间，默认 eval_user_v1）
+go run . eval -h          # 查看 RAG 离线评估参数（路径由参数传入，-user 默认 eval_user）
 ```
 
 ## 项目结构

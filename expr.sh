@@ -44,11 +44,11 @@ case "$step" in
     ;;
 esac
 
-dir="data/eval/v${version}"
-manifest="${dir}/manifest_v${version}.json"
-dataset="${dir}/dataset_v${version}.json"
-reports="${dir}/reports"
-user="eval_user_v${version}"
+readonly dir="data/eval/v${version}"
+readonly manifest="${dir}/manifest_v${version}.json"
+readonly dataset="${dir}/dataset_v${version}.json"
+readonly reports="${dir}/reports"
+readonly user="eval_user_v${version}"
 
 mkdir -p "$dir"
 

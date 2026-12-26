@@ -5,8 +5,8 @@ import "time"
 
 const (
 	DefaultUserID           = "default_user"
-	EvalUserID              = "eval_user_v1" // 默认评估命名空间，与 v1 数据对应；多版本由 eval -user 覆盖
-	QuestionSegmentMaxBytes = 25000          // 分段时为提示词和模型输出预留空间
+	EvalUserID              = "eval_user" // 评估默认命名空间；多版本由 eval -user 覆盖（expr.sh 传 eval_user_v<版本号>）
+	QuestionSegmentMaxBytes = 25000       // 分段时为提示词和模型输出预留空间
 )
 
 const (
