@@ -90,8 +90,10 @@ run_eval() {
     echo "找不到 $manifest 或 $dataset，请先运行 ./expr.sh ${version} all 或补齐 prepare/dataset" >&2
     exit 1
   fi
-  echo "==> eval v${version} (user=${user}, vector_top_k=${vector_top_k}, bm25_top_k=${bm25_top_k}, rerank_top_n=${rerank_top_n}, order=${order})"
-  go run . eval -user "$user" -manifest "$manifest" -dataset "$dataset" \
+  # EVAL_USER 可复用已有索引的 user_id（如 eval_user_v1），而把报告输出到当前编号目录。
+  local u="${EVAL_USER:-$user}"
+  echo "==> eval v${version} (user=${u}, vector_top_k=${vector_top_k}, bm25_top_k=${bm25_top_k}, rerank_top_n=${rerank_top_n}, order=${order})"
+  go run . eval -user "$u" -manifest "$manifest" -dataset "$dataset" \
     -out "$reports" -note "${NOTE:-v${version}}" \
     -vector-topk "$vector_top_k" -bm25-topk "$bm25_top_k" -rerank-topn "$rerank_top_n" \
     -order "$order"
