@@ -14,6 +14,7 @@ import (
 
 	"interview-agent/common"
 	"interview-agent/internal/const"
+	"interview-agent/internal/prompts"
 	"interview-agent/internal/rag"
 )
 
@@ -343,7 +344,7 @@ func (q *QuickQuizSkill) retrieveQuestions(ctx context.Context, topic string, co
 
 // generateQuestions 通过 LLM 生成题目
 func (q *QuickQuizSkill) generateQuestions(ctx context.Context, topic string, count int) ([]quizQuestion, error) {
-	prompt := fmt.Sprintf(consts.QuizQuestionsPrompt, count, topic)
+	prompt := fmt.Sprintf(prompts.QuizQuestions, count, topic)
 
 	resp, err := q.chatModel.Generate(ctx, []*schema.Message{schema.UserMessage(prompt)})
 	if err != nil {
@@ -360,7 +361,7 @@ func (q *QuickQuizSkill) generateQuestions(ctx context.Context, topic string, co
 
 // scoreAnswer 评分（复用面试官 Agent 的评分 Prompt 逻辑）
 func (q *QuickQuizSkill) scoreAnswer(ctx context.Context, question, answer, reference string) (float64, string, []string, []string, error) {
-	prompt := fmt.Sprintf(consts.QuizScorePrompt, question, answer, reference)
+	prompt := fmt.Sprintf(prompts.QuizScore, question, answer, reference)
 
 	resp, err := q.chatModel.Generate(ctx, []*schema.Message{schema.UserMessage(prompt)})
 	if err != nil {

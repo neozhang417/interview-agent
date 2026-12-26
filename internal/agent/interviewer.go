@@ -12,8 +12,8 @@ import (
 	"github.com/cloudwego/eino/schema"
 
 	"interview-agent/common"
-	"interview-agent/internal/const"
 	"interview-agent/internal/entity"
+	"interview-agent/internal/prompts"
 )
 
 // Interviewer 面试官 Agent，负责主持面试对话
@@ -52,7 +52,7 @@ func (iv *Interviewer) AskQuestion(ctx context.Context, state *entity.InterviewS
 
 	// 添加当前要提出的问题指令
 	messages = append(messages,
-		schema.UserMessage(fmt.Sprintf(consts.AskQuestionPrompt, question.Content)),
+		schema.UserMessage(fmt.Sprintf(prompts.AskQuestion, question.Content)),
 	)
 
 	resp, err := iv.chatModel.Generate(ctx, messages)
@@ -86,7 +86,7 @@ func (iv *Interviewer) AskQuestionStream(ctx context.Context, state *entity.Inte
 	}
 
 	messages = append(messages,
-		schema.UserMessage(fmt.Sprintf(consts.AskQuestionPrompt, question.Content)),
+		schema.UserMessage(fmt.Sprintf(prompts.AskQuestion, question.Content)),
 	)
 
 	return iv.chatModel.Stream(ctx, messages)
@@ -94,7 +94,7 @@ func (iv *Interviewer) AskQuestionStream(ctx context.Context, state *entity.Inte
 
 // ScoreAnswer 评估候选人的回答
 func (iv *Interviewer) ScoreAnswer(ctx context.Context, question *entity.PlannedQuestion, answer string) (*entity.AnswerScore, error) {
-	prompt := fmt.Sprintf(consts.ScorePrompt, question.Content, answer, question.Reference)
+	prompt := fmt.Sprintf(prompts.Score, question.Content, answer, question.Reference)
 
 	messages := []*schema.Message{
 		schema.UserMessage(prompt),
@@ -122,7 +122,7 @@ func (iv *Interviewer) UpdateCandidateProfile(ctx context.Context, currentProfil
 	}
 
 	messages := []*schema.Message{
-		schema.UserMessage(fmt.Sprintf(consts.UpdateProfilePrompt,
+		schema.UserMessage(fmt.Sprintf(prompts.UpdateProfile,
 			prevProfile,
 			questionNum,
 			strings.Join(question.Skills, "、"),
@@ -155,7 +155,7 @@ func (iv *Interviewer) FollowUp(ctx context.Context, state *entity.InterviewStat
 		schema.UserMessage(answer),
 	}
 
-	prompt := fmt.Sprintf(consts.FollowUpPrompt, feedback, strings.Join(missedPoints, "、"))
+	prompt := fmt.Sprintf(prompts.FollowUp, feedback, strings.Join(missedPoints, "、"))
 
 	messages = append(messages, schema.UserMessage(prompt))
 

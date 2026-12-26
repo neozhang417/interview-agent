@@ -1,38 +1,14 @@
 package agent
 
 import (
-	"embed"
 	"strings"
 	"text/template"
 
 	"interview-agent/internal/entity"
+	"interview-agent/internal/prompts"
 )
 
-//go:embed prompts/*.md
-var promptFiles embed.FS
-
-var (
-	chatAgentPrompt          = mustPrompt("chat_agent.md")
-	jdAnalyzerPrompt         = mustPrompt("jd_analyzer.md")
-	resumeMatcherPrompt      = mustPrompt("resume_matcher.md")
-	directionPlannerPrompt   = mustPrompt("direction_planner.md")
-	questionAssemblerPrompt  = mustPrompt("question_assembler.md")
-	evaluatorPrompt          = mustPrompt("evaluator.md")
-	reviewPlannerInstruction = mustPrompt("review_planner.md")
-	interviewerSystemPrompt  = template.Must(template.New("interviewer.md").Parse(mustPrompt("interviewer.md")))
-)
-
-func mustPrompt(name string) string {
-	data, err := promptFiles.ReadFile("prompts/" + name)
-	if err != nil {
-		panic(err)
-	}
-	prompt := strings.TrimSpace(strings.ReplaceAll(string(data), "\r\n", "\n"))
-	if prompt == "" {
-		panic("agent: empty system prompt: " + name)
-	}
-	return prompt
-}
+var interviewerSystemPrompt = template.Must(template.New("interviewer.md").Parse(prompts.InterviewerSystem))
 
 func renderInterviewerPrompt(state *entity.InterviewState, position string) (string, error) {
 	var buf strings.Builder

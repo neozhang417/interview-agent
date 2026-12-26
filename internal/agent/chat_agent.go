@@ -8,6 +8,8 @@ import (
 
 	"github.com/cloudwego/eino/components/model"
 	"github.com/cloudwego/eino/schema"
+
+	"interview-agent/internal/prompts"
 )
 
 // ChatAgent 聊天 Agent，处理非面试场景的日常对话
@@ -23,7 +25,7 @@ func NewChatAgent(chatModel model.BaseChatModel) *ChatAgent {
 // buildMessages 构造聊天上下文（系统提示 + 最近 10 轮历史 + 当前输入）
 func (c *ChatAgent) buildMessages(history []*schema.Message, userInput string) []*schema.Message {
 	messages := []*schema.Message{
-		schema.SystemMessage(chatAgentPrompt),
+		schema.SystemMessage(prompts.ChatAgentSystem),
 	}
 
 	// 添加历史对话（最近 10 轮）

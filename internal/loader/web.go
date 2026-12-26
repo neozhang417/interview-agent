@@ -8,8 +8,8 @@ import (
 	"github.com/cloudwego/eino/components/model"
 	"github.com/cloudwego/eino/schema"
 
-	"interview-agent/internal/const"
 	"interview-agent/internal/mcp"
+	"interview-agent/internal/prompts"
 )
 
 // WebScraper 持有 MCP 网页抓取器的引用，供全局使用
@@ -55,7 +55,7 @@ func ExtractJDFromURL(ctx context.Context, url string, chatModel model.BaseChatM
 		rawText = rawText[:10000]
 	}
 
-	prompt := consts.ExtractJDPromptPrefix + rawText
+	prompt := prompts.ExtractJDPrefix + rawText
 
 	messages := []*schema.Message{
 		schema.UserMessage(prompt),

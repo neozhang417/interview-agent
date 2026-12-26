@@ -3,24 +3,10 @@ package agent
 import (
 	"strings"
 	"testing"
-	"unicode/utf8"
 
 	"interview-agent/internal/const"
 	"interview-agent/internal/entity"
 )
-
-func TestPromptEncoding(t *testing.T) {
-	files, err := promptFiles.ReadDir("prompts")
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, file := range files {
-		prompt := mustPrompt(file.Name())
-		if !utf8.ValidString(prompt) || strings.ContainsRune(prompt, utf8.RuneError) {
-			t.Errorf("%s contains invalid UTF-8 or replacement characters", file.Name())
-		}
-	}
-}
 
 func TestRenderInterviewerPrompt(t *testing.T) {
 	state := &entity.InterviewState{

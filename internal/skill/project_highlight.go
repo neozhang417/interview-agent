@@ -9,7 +9,7 @@ import (
 	"github.com/cloudwego/eino/schema"
 
 	"interview-agent/common"
-	"interview-agent/internal/const"
+	"interview-agent/internal/prompts"
 )
 
 // projectTriggers 触发项目亮点提炼的关键词
@@ -102,7 +102,7 @@ func (p *ProjectHighlightSkill) analyzeProject(ctx context.Context, projectDesc 
 	state.Data["project_desc"] = projectDesc
 	state.Data["phase"] = "mock_interview"
 
-	prompt := fmt.Sprintf(consts.ProjectHighlightPrompt, projectDesc)
+	prompt := fmt.Sprintf(prompts.ProjectHighlight, projectDesc)
 
 	resp, err := p.chatModel.Generate(ctx, []*schema.Message{schema.UserMessage(prompt)})
 	if err != nil {
@@ -210,7 +210,7 @@ func (p *ProjectHighlightSkill) generateMockQuestion(ctx context.Context, projec
 		contextInfo = fmt.Sprintf("\n候选人上一轮的回答：%s", lastAnswer)
 	}
 
-	prompt := fmt.Sprintf(consts.ProjectFollowUpPrompt, projectDesc, contextInfo, idx+1)
+	prompt := fmt.Sprintf(prompts.ProjectFollowUp, projectDesc, contextInfo, idx+1)
 
 	resp, err := p.chatModel.Generate(ctx, []*schema.Message{schema.UserMessage(prompt)})
 	if err != nil {
@@ -221,7 +221,7 @@ func (p *ProjectHighlightSkill) generateMockQuestion(ctx context.Context, projec
 
 // evaluateMockAnswer 评估模拟追问的回答
 func (p *ProjectHighlightSkill) evaluateMockAnswer(ctx context.Context, projectDesc, question, answer string) (string, error) {
-	prompt := fmt.Sprintf(consts.ProjectFeedbackPrompt, projectDesc, question, answer)
+	prompt := fmt.Sprintf(prompts.ProjectFeedback, projectDesc, question, answer)
 
 	resp, err := p.chatModel.Generate(ctx, []*schema.Message{schema.UserMessage(prompt)})
 	if err != nil {

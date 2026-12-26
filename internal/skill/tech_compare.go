@@ -10,6 +10,7 @@ import (
 
 	"interview-agent/common"
 	"interview-agent/internal/const"
+	"interview-agent/internal/prompts"
 	"interview-agent/internal/rag"
 )
 
@@ -74,7 +75,7 @@ func (t *TechCompareSkill) handleStart(ctx context.Context, input string, existi
 		ragSection = fmt.Sprintf("\n\n以下是从题库检索到的相关参考资料，请参考确保对比内容准确：\n%s", ragContext)
 	}
 
-	prompt := fmt.Sprintf(consts.TechComparePrompt, input, ragSection)
+	prompt := fmt.Sprintf(prompts.TechCompare, input, ragSection)
 
 	resp, err := t.chatModel.Generate(ctx, []*schema.Message{schema.UserMessage(prompt)})
 	if err != nil {
@@ -112,7 +113,7 @@ func (t *TechCompareSkill) handleAdvising(ctx context.Context, input string, sta
 
 	analysis, _ := state.Data["analysis"].(string)
 
-	prompt := fmt.Sprintf(consts.TechCompareFollowUpPrompt, analysis, input)
+	prompt := fmt.Sprintf(prompts.TechCompareFollowUp, analysis, input)
 
 	resp, err := t.chatModel.Generate(ctx, []*schema.Message{schema.UserMessage(prompt)})
 	if err != nil {
