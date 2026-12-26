@@ -38,12 +38,16 @@ func TestOfflineDatasetAndManifest(t *testing.T) {
 		t.Fatalf("samples=%+v err=%v", samples, err)
 	}
 	idx := rag.NewBM25Manager(consts.EvalTopK)
-	if err := loadBM25FromManifest(idx, manifest); err != nil {
+	if err := loadBM25FromManifest(idx, manifest, "eval_user_v2"); err != nil {
 		t.Fatal(err)
 	}
-	docs, err := idx.Retrieve(t.Context(), consts.EvalUserID, "Go")
+	docs, err := idx.Retrieve(t.Context(), "eval_user_v2", "Go")
 	if err != nil || len(docs) != 1 || docs[0].ID != questions[0].ID {
 		t.Fatalf("docs=%v err=%v", docs, err)
+	}
+	// 其他命名空间（包括默认 eval_user）不应读到这份索引。
+	if docs, err := idx.Retrieve(t.Context(), consts.EvalUserID, "Go"); err != nil || len(docs) != 0 {
+		t.Fatalf("unexpected cross-namespace docs=%v err=%v", docs, err)
 	}
 }
 
@@ -53,5 +57,8 @@ func TestEvalHelpAndInvalidManifest(t *testing.T) {
 	}
 	if err := Run(t.Context(), []string{"--gen-dataset", "--manifest", filepath.Join(t.TempDir(), "missing")}); err == nil {
 		t.Fatal("missing manifest should fail")
+	}
+	if err := Run(t.Context(), []string{"--gen-dataset", "-user", "  "}); err == nil {
+		t.Fatal("empty eval user should fail")
 	}
 }

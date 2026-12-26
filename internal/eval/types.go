@@ -58,6 +58,7 @@ type RAGConfig struct {
 type EvalReport struct {
 	DatasetVersion    string                    `json:"dataset_version"`
 	DatasetPath       string                    `json:"dataset_path,omitempty"`
+	EvalUserID        string                    `json:"eval_user_id,omitempty"` // 本次评估使用的 Milvus/BM25 命名空间
 	SampleCount       int                       `json:"sample_count"`
 	RunAt             time.Time                 `json:"run_at"`
 	Duration          string                    `json:"duration"`

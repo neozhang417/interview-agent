@@ -8,7 +8,6 @@ import (
 
 	"github.com/cloudwego/eino/schema"
 
-	"interview-agent/internal/const"
 	"interview-agent/internal/rag"
 )
 
@@ -42,7 +41,7 @@ func readManifest(path string) ([]manifestEntry, error) {
 	return entries, nil
 }
 
-func loadBM25FromManifest(bm25Manager *rag.BM25Manager, manifestPath string) error {
+func loadBM25FromManifest(bm25Manager *rag.BM25Manager, manifestPath, userID string) error {
 	entries, err := readManifest(manifestPath)
 	if err != nil {
 		return err
@@ -61,7 +60,7 @@ func loadBM25FromManifest(bm25Manager *rag.BM25Manager, manifestPath string) err
 		}
 	}
 
-	bm25Manager.ReplaceDocuments(consts.EvalUserID, docs)
-	slog.Info("BM25 已加载题库清单", "component", "bm25", "documents", len(docs), "user_id", consts.EvalUserID)
+	bm25Manager.ReplaceDocuments(userID, docs)
+	slog.Info("BM25 已加载题库清单", "component", "bm25", "documents", len(docs), "user_id", userID)
 	return nil
 }

@@ -14,7 +14,7 @@ import (
 	"interview-agent/internal/rag"
 )
 
-func execute(ctx context.Context, datasetPath, outDir, note string, skipRerank bool, manifestPath string) error {
+func execute(ctx context.Context, datasetPath, outDir, note string, skipRerank bool, manifestPath, evalUser string) error {
 	// 加载评估数据集
 	samples, err := LoadEvalDataset(datasetPath)
 	if err != nil {
@@ -30,7 +30,7 @@ func execute(ctx context.Context, datasetPath, outDir, note string, skipRerank b
 	}
 
 	bm25Manager := rag.NewBM25Manager(consts.EvalTopK)
-	if err := loadBM25FromManifest(bm25Manager, manifestPath); err != nil {
+	if err := loadBM25FromManifest(bm25Manager, manifestPath, evalUser); err != nil {
 		return err
 	}
 	milvusStore, err := config.NewMilvusStore(ctx, cfg, consts.EvalTopK)
@@ -75,10 +75,10 @@ func execute(ctx context.Context, datasetPath, outDir, note string, skipRerank b
 	}
 
 	// 跑评估
-	logger.Info("开始评估")
+	logger.Info("开始评估", "user", evalUser)
 	report, err := RunEvaluation(ctx, &RunEvaluationConfig{
 		Dataset:     samples,
-		UserID:      consts.EvalUserID,
+		UserID:      evalUser,
 		MilvusStore: milvusStore,
 		BM25Manager: bm25Manager,
 		Reranker:    reranker,
@@ -88,6 +88,7 @@ func execute(ctx context.Context, datasetPath, outDir, note string, skipRerank b
 		return err
 	}
 	report.DatasetPath = datasetPath
+	report.EvalUserID = evalUser
 
 	// 输出报告（JSON + Markdown）
 	if err := os.MkdirAll(outDir, 0755); err != nil {

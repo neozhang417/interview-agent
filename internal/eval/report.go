@@ -44,6 +44,9 @@ func renderHeader(b *strings.Builder, r *EvalReport) {
 	if r.DatasetPath != "" {
 		b.WriteString(fmt.Sprintf("- **数据集路径**：`%s`\n", r.DatasetPath))
 	}
+	if r.EvalUserID != "" {
+		b.WriteString(fmt.Sprintf("- **评估用户**：`%s`\n", r.EvalUserID))
+	}
 	b.WriteString(fmt.Sprintf("- **样本数**：%d\n", r.SampleCount))
 	b.WriteString(fmt.Sprintf("- **耗时**：%s\n\n", r.Duration))
 }

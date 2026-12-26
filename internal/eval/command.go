@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"interview-agent/internal/console"
+	"interview-agent/internal/const"
 )
 
 // Run 先解析参数，生成数据集和查看帮助时无需连接模型或数据库。
@@ -25,6 +26,7 @@ func Run(ctx context.Context, args []string) error {
 	questionsDir := fs.String("questions", "data/questions", "题库 MD 文件目录（仅 --prepare 模式使用）")
 	manifestPath := fs.String("manifest", "data/eval/manifest.json", "manifest 输出/读取路径")
 	sampleCount := fs.Int("sample-count", 50, "自动生成数据集的样本数量（仅 --gen-dataset 使用）")
+	evalUser := fs.String("user", consts.EvalUserID, "评估数据在 Milvus/BM25 中使用的 user_id 命名空间，不同实验版本可用不同值隔离")
 	if err := fs.Parse(args); err != nil {
 		var usage strings.Builder
 		fs.SetOutput(&usage)
@@ -36,12 +38,16 @@ func Run(ctx context.Context, args []string) error {
 		return err
 	}
 
+	if strings.TrimSpace(*evalUser) == "" {
+		return errors.New("eval: -user 不能为空")
+	}
+
 	switch {
 	case *prepare:
-		return prepareIndex(ctx, *questionsDir, *manifestPath)
+		return prepareIndex(ctx, *questionsDir, *manifestPath, *evalUser)
 	case *genDataset:
 		return generateDataset(*manifestPath, *datasetPath, *sampleCount)
 	default:
-		return execute(ctx, *datasetPath, *outDir, *note, *skipRerank, *manifestPath)
+		return execute(ctx, *datasetPath, *outDir, *note, *skipRerank, *manifestPath, *evalUser)
 	}
 }
