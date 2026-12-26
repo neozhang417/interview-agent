@@ -184,7 +184,7 @@ go run . eval --prepare
 
 1. 扫描 `data/questions/*/*.md`；
 2. 用 LLM 把 Markdown 解析成结构化题目；
-3. 写入 Milvus（`eval_user`）和进程内 BM25（BM25 不持久化，评估阶段会从 manifest 重建）；
+3. 写入 Milvus（默认 `eval_user`，可用 `-user` 指定命名空间）和进程内 BM25（BM25 不持久化，评估阶段会从 manifest 重建）；
 4. 导出 `data/eval/manifest.json`。
 
 **预计耗时**：5-15 分钟，取决于 LLM 响应速度。
@@ -211,7 +211,8 @@ Manifest:   data/eval/manifest.json
 
 **注意事项**：
 
-- `--prepare` 会先删除 `eval_user` 的旧数据，再重新写入；不会影响真实用户题库。
+- `--prepare` 会先删除当前 `-user`（默认 `eval_user`）命名空间的旧数据，再重新写入；不会影响真实用户题库或其他评估命名空间。
+- 多版本实验可给 `--prepare`、评估命令传不同的 `-user` 隔离 Milvus/BM25 数据，例如 `-user eval_user_v2`；同一份实验的 `--prepare` 与评估必须使用同一个 `-user`，且 `-manifest` 要与该命名空间的数据对应。所有命名空间共用同一个 collection，Embedding 模型和维度必须一致。
 - 某段解析失败通常会自动跳过，题目数量可能少于预期；可以重跑。
 - 重新 `--prepare` 后如果题目顺序/数量变化，manifest 的 ID 可能变化，旧 `dataset_v1.json` 需要重新生成或重新标注。
 - 卡在“找到 5 个 MD 题库文件”不动，优先检查 Docker/Milvus：`docker compose ps`。

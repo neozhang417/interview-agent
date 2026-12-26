@@ -13,12 +13,11 @@ import (
 
 	"interview-agent/internal/config"
 	"interview-agent/internal/console"
-	"interview-agent/internal/const"
 	"interview-agent/internal/entity"
 	"interview-agent/internal/loader"
 )
 
-func prepareIndex(ctx context.Context, questionsDir, manifestPath string) error {
+func prepareIndex(ctx context.Context, questionsDir, manifestPath, evalUser string) error {
 	// 扫描 MD 文件
 	pattern := filepath.Join(questionsDir, "*", "*.md")
 	mdFiles, err := filepath.Glob(pattern)
@@ -77,12 +76,12 @@ func prepareIndex(ctx context.Context, questionsDir, manifestPath string) error 
 			continue
 		}
 		if len(allEntries) == 0 {
-			if err := milvusStore.DeleteByUserID(ctx, consts.EvalUserID); err != nil {
+			if err := milvusStore.DeleteByUserID(ctx, evalUser); err != nil {
 				return err
 			}
 		}
 		entries := assignIDs(result.Questions, topicPrefix, baseName, topicCounter[topicPrefix])
-		if err := milvusStore.LoadParsedQuestions(ctx, consts.EvalUserID, baseName, result.Questions); err != nil {
+		if err := milvusStore.LoadParsedQuestions(ctx, evalUser, baseName, result.Questions); err != nil {
 			return err
 		}
 		topicCounter[topicPrefix] += len(entries)
@@ -112,6 +111,7 @@ func prepareIndex(ctx context.Context, questionsDir, manifestPath string) error 
 		console.Stdout.Info(fmt.Sprintf("  %s: %d 道\n", topic, count))
 	}
 	console.Stdout.Info(fmt.Sprintf("Manifest:   %s\n", manifestPath))
+	console.Stdout.Info(fmt.Sprintf("评估用户:   %s\n", evalUser))
 	console.Stdout.Info("\n下一步：基于 manifest 中的 ID 标注评估数据集 data/eval/dataset_v1.json\n")
 	return nil
 }
