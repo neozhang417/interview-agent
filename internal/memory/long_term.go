@@ -7,6 +7,7 @@ import (
 	"sync"
 	"time"
 
+	"interview-agent/common"
 	"interview-agent/internal/const"
 	"interview-agent/internal/entity"
 )
@@ -77,11 +78,11 @@ func (m *LongTermMemory) UpdateWeakPoints(ctx context.Context, userID string, to
 	defer m.mu.Unlock()
 
 	now := time.Now()
-	key := entity.TopicKey(topic)
+	key := common.TopicKey(topic)
 	found := false
 	for i := range profile.WeakPoints {
 		wp := &profile.WeakPoints[i]
-		if entity.TopicKey(wp.Topic) != key {
+		if common.TopicKey(wp.Topic) != key {
 			continue
 		}
 		// 过期考点重新按首次作答处理，旧分数不参与本轮加权。

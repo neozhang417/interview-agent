@@ -1,12 +1,5 @@
 package entity
 
-import "strings"
-
-// TopicKey 只用于匹配，展示和持久化仍保留原名。
-func TopicKey(topic string) string {
-	return strings.ToLower(strings.Join(strings.Fields(topic), ""))
-}
-
 // BankQuestion 是题库解析、导入和检索共用的题目格式。
 type BankQuestion struct {
 	ID         string   `json:"id"`
