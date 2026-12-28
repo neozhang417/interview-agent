@@ -21,20 +21,20 @@ func NewShortTermMemory(maxLen int) *ShortTermMemory {
 		maxLen = 20
 	}
 	return &ShortTermMemory{
-		messages: make(map[string][]*schema.Message), // TODO 优化为预分配内存
-		maxLen:   maxLen,                             // TODO maxlen应该可以搞成配置文件，只是默认是20而已
+		messages: make(map[string][]*schema.Message),
+		maxLen:   maxLen,
 	}
 }
 
 // Add 添加消息到会话
 func (m *ShortTermMemory) Add(_ context.Context, sessionID string, msg *schema.Message) {
 	m.mu.Lock()
-	defer m.mu.Unlock() // TODO 加锁解锁是否有必要？
+	defer m.mu.Unlock()
 
 	msgs := m.messages[sessionID]
 	msgs = append(msgs, msg)
 
-	// 滑动窗口：保留最近 maxLen 条消息 // TODO 如果是会员，滑动窗口是不是应该大一点，所以可配置的好点
+	// 滑动窗口：保留最近 maxLen 条消息
 	if len(msgs) > m.maxLen {
 		msgs = msgs[len(msgs)-m.maxLen:]
 	}
