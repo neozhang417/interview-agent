@@ -94,7 +94,7 @@ func (iv *Interviewer) AskQuestionStream(ctx context.Context, state *entity.Inte
 
 // ScoreAnswer 评估候选人的回答
 func (iv *Interviewer) ScoreAnswer(ctx context.Context, question *entity.PlannedQuestion, answer string) (*entity.AnswerScore, error) {
-	prompt := fmt.Sprintf(prompts.Score, question.Content, answer, question.Reference)
+	prompt := fmt.Sprintf(prompts.Score, question.Topic, question.Content, answer, question.Reference)
 
 	messages := []*schema.Message{
 		schema.UserMessage(prompt),
@@ -125,6 +125,7 @@ func (iv *Interviewer) UpdateCandidateProfile(ctx context.Context, currentProfil
 		schema.UserMessage(fmt.Sprintf(prompts.UpdateProfile,
 			prevProfile,
 			questionNum,
+			question.Topic,
 			strings.Join(question.Skills, "、"),
 			score.Score,
 			strings.Join(score.KeyPointsHit, "、"),

@@ -3,6 +3,7 @@ package memory
 import (
 	"context"
 	"sort"
+	"strings"
 	"sync"
 	"time"
 
@@ -11,7 +12,6 @@ import (
 )
 
 // LongTermMemory 长期记忆：管理用户画像和面试历史
-// 当前使用内存存储，后续可替换为 MySQL 持久化
 type LongTermMemory struct {
 	mu       sync.RWMutex
 	profiles map[string]*entity.UserProfile // userID -> profile
@@ -63,24 +63,27 @@ func (m *LongTermMemory) GetProfile(ctx context.Context, userID string) (*entity
 	return profile, nil
 }
 
-// UpdateWeakPoints 更新薄弱点
-func (m *LongTermMemory) UpdateWeakPoints(ctx context.Context, userID string, topic string, score float64) error {
+// UpdateWeakPoints 每道主问题只记录一次，技能标签仅用于下次匹配 JD。
+func (m *LongTermMemory) UpdateWeakPoints(ctx context.Context, userID string, topic string, score float64, skills ...string) error {
+	topic = strings.TrimSpace(topic)
+	if topic == "" {
+		return nil
+	}
+	profile, err := m.GetProfile(ctx, userID)
+	if err != nil {
+		return err
+	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
 
-	profile, ok := m.profiles[userID]
-	if !ok {
-		profile = &entity.UserProfile{
-			UserID:     userID,
-			SkillLevel: make(map[string]string),
-		}
-		m.profiles[userID] = profile
-	}
-
 	// 查找已有薄弱点
+	key := entity.TopicKey(topic)
 	found := false
 	for i := range profile.WeakPoints {
-		if profile.WeakPoints[i].Topic == topic {
+		if entity.TopicKey(profile.WeakPoints[i].Topic) == key {
+			if len(skills) > 0 {
+				profile.WeakPoints[i].Skills = skills
+			}
 			profile.WeakPoints[i].Score = score
 			profile.WeakPoints[i].HitCount++
 			if score < 60 {
@@ -101,6 +104,7 @@ func (m *LongTermMemory) UpdateWeakPoints(ctx context.Context, userID string, to
 	if !found && score < 60 {
 		profile.WeakPoints = append(profile.WeakPoints, entity.WeakPoint{
 			Topic:      topic,
+			Skills:     skills,
 			Score:      score,
 			HitCount:   1,
 			WrongCount: 1,
@@ -120,19 +124,15 @@ func (m *LongTermMemory) UpdateWeakPoints(ctx context.Context, userID string, to
 
 // AddInterviewRecord 添加面试记录
 func (m *LongTermMemory) AddInterviewRecord(ctx context.Context, userID string, record entity.InterviewRecord) error {
+	profile, err := m.GetProfile(ctx, userID)
+	if err != nil {
+		return err
+	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
 
-	profile, ok := m.profiles[userID]
-	if !ok {
-		profile = &entity.UserProfile{
-			UserID:     userID,
-			SkillLevel: make(map[string]string),
-		}
-		m.profiles[userID] = profile
-	}
-
-	profile.InterviewHist = append(profile.InterviewHist, record)
+	// 与 MySQL 读取顺序一致，最近一场优先。
+	profile.InterviewHist = append([]entity.InterviewRecord{record}, profile.InterviewHist...)
 	profile.UpdatedAt = time.Now()
 
 	if m.store != nil {
@@ -142,13 +142,8 @@ func (m *LongTermMemory) AddInterviewRecord(ctx context.Context, userID string, 
 	return nil
 }
 
-// GetWeakPoints 获取用户的薄弱点（淘汰过期 + 按分数排序 + Top N） // TODO 获取之前是不是应该先更新一下
-func (m *LongTermMemory) GetWeakPoints(ctx context.Context, userID string) []entity.WeakPoint {
-	profile, err := m.GetProfile(ctx, userID)
-	if err != nil || profile == nil {
-		return nil
-	}
-
+// ActiveWeakPoints 过滤过期记录并按分数排序，调用方根据岗位筛选后再截取 Top N。
+func ActiveWeakPoints(profile *entity.UserProfile) []entity.WeakPoint {
 	now := time.Now()
 
 	// 过滤掉超过 30 天的过期薄弱点
@@ -163,11 +158,6 @@ func (m *LongTermMemory) GetWeakPoints(ctx context.Context, userID string) []ent
 	sort.Slice(active, func(i, j int) bool {
 		return active[i].Score < active[j].Score
 	})
-
-	// 只返回 Top N
-	if len(active) > consts.WeakPointTopN {
-		active = active[:consts.WeakPointTopN]
-	}
 
 	return active
 }

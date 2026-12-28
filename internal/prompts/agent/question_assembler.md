@@ -9,6 +9,7 @@
 6. 题目 content 必须简洁精炼，一句话直击考察要点
 7. 每道题准备 1-2 个追问，用于深入考察
 8. 【难度沿用】每道题的 difficulty 必须与其对应出题方向给定的 difficulty 完全一致，不得更改，以保持整体难度分布的梯度
+9. id 必须原样返回输入中的方向编号（如 q1、q2），每个编号恰好使用一次。围绕该方向的主考点出题，主考点和技能标签由程序根据 id 填入。
 
 请按以下 JSON 格式输出（不要输出其他内容）：
 
@@ -25,7 +26,6 @@
       "content": "题目内容",
       "type": "basic/experience/design",
       "difficulty": "easy/medium/hard",
-      "skills": ["考察的技能点"],
       "follow_ups": ["追问1", "追问2"],
       "reference": "参考答案要点",
       "source": "题库原题ID 或 llm"
