@@ -11,12 +11,25 @@ import (
 	"testing"
 	"time"
 
+	"github.com/alicebob/miniredis/v2"
 	"github.com/cloudwego/eino/components/model"
 	"github.com/cloudwego/eino/schema"
 	"github.com/gorilla/websocket"
+	goredis "github.com/redis/go-redis/v9"
 
 	"interview-agent/internal/graph"
+	"interview-agent/internal/storage/redis"
 )
+
+func testServerConfig(t *testing.T, m *blockingModel, db *miniredis.Miniredis) *ServerConfig {
+	t.Helper()
+	client := goredis.NewClient(&goredis.Options{Addr: db.Addr(), MaxRetries: -1})
+	t.Cleanup(func() { client.Close() })
+	return &ServerConfig{
+		OrchestratorConfig: graph.OrchestratorConfig{ChatModel: m, RerankerType: "none"},
+		RedisStore:         redis.NewRedisStore(client),
+	}
+}
 
 // 模拟正等待模型返回的 JD 分析，验证取消信号能到达 Graph 内部。
 type blockingModel struct {
@@ -34,7 +47,7 @@ func (m *blockingModel) Generate(ctx context.Context, _ []*schema.Message, _ ...
 
 func TestInterviewLifecycle(t *testing.T) {
 	m := &blockingModel{started: make(chan struct{}, 2), stopped: make(chan struct{}, 2)}
-	server := NewServer(&ServerConfig{OrchestratorConfig: graph.OrchestratorConfig{ChatModel: m, RerankerType: "none"}})
+	server := NewServer(testServerConfig(t, m, miniredis.RunT(t)))
 	srv := httptest.NewServer(server.routes())
 	defer srv.Close()
 
@@ -149,7 +162,7 @@ func TestShutdownCancelsActiveInterview(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 	m := &blockingModel{started: make(chan struct{}, 1), stopped: make(chan struct{}, 1)}
-	server := NewServer(&ServerConfig{OrchestratorConfig: graph.OrchestratorConfig{ChatModel: m, RerankerType: "none"}})
+	server := NewServer(testServerConfig(t, m, miniredis.RunT(t)))
 	done := make(chan error, 1)
 	go func() { done <- server.serve(ctx, ln) }()
 
@@ -180,4 +193,69 @@ func TestShutdownCancelsActiveInterview(t *testing.T) {
 	default:
 		t.Fatal("server returned before model was stopped")
 	}
+}
+
+// 两个独立的服务实例共享 Redis，模拟同一账号复制标签页后并发开始面试。
+func TestSingleActiveInterview(t *testing.T) {
+	db := miniredis.RunT(t)
+	m := &blockingModel{started: make(chan struct{}, 3), stopped: make(chan struct{}, 3)}
+	dial := func() (*websocket.Conn, *Server) {
+		t.Helper()
+		server := NewServer(testServerConfig(t, m, db))
+		srv := httptest.NewServer(server.routes())
+		t.Cleanup(func() {
+			srv.Close()
+			server.sessions.Wait()
+		})
+		conn, _, err := websocket.DefaultDialer.Dial("ws"+strings.TrimPrefix(srv.URL, "http")+"/ws", nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { conn.Close() })
+		conn.SetReadDeadline(time.Now().Add(5 * time.Second))
+		return conn, server
+	}
+	send := func(c *websocket.Conn, kind string) {
+		t.Helper()
+		if err := c.WriteJSON(ClientMsg{Type: kind, JD: "Go", Resume: "开发"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	read := func(c *websocket.Conn, kind string) ServerMsg {
+		t.Helper()
+		var msg ServerMsg
+		if err := c.ReadJSON(&msg); err != nil {
+			t.Fatal(err)
+		}
+		if msg.Type != kind {
+			t.Fatalf("want %s, got %+v", kind, msg)
+		}
+		return msg
+	}
+
+	first, _ := dial()
+	// 等待第一张页面登记完成，两张页面都没有开始面试。
+	send(first, "unknown")
+	read(first, "error")
+	second, secondServer := dial()
+	if msg := read(second, "session_notice"); !strings.Contains(msg.Message, "其他页面") {
+		t.Fatalf("missing notice: %+v", msg)
+	}
+
+	send(first, "start_interview")
+	read(first, "stage_change")
+	send(second, "start_interview")
+	if msg := read(second, "error"); !strings.Contains(msg.Message, "其他页面") {
+		t.Fatalf("missing conflict: %+v", msg)
+	}
+	read(second, "interview_complete")
+	send(second, "quit_interview")
+	send(first, "quit_interview")
+	read(first, "interview_complete")
+	send(second, "start_interview")
+	read(second, "stage_change")
+	second.Close()
+	secondServer.sessions.Wait()
+	send(first, "start_interview")
+	read(first, "stage_change")
 }

@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/cloudwego/eino/schema"
+	"github.com/google/uuid"
 	"github.com/gorilla/websocket"
 
 	"interview-agent/common"
@@ -48,7 +49,24 @@ func (ws *WSSession) Run(parent context.Context) {
 	stop := context.AfterFunc(parent, func() { _ = ws.conn.Close() })
 	defer stop()
 
+	// 页面在线状态只用于提示，真正的互斥在开始面试时执行。
+	if ws.cfg.RedisStore != nil {
+		pageID := uuid.NewString()
+		multiple, err := ws.cfg.RedisStore.TouchPage(ctx, ws.userID, pageID, pageTTL)
+		if err != nil {
+			slog.Warn("登记面试页面失败", "error", err)
+		} else if multiple {
+			ws.sendMsg(ServerMsg{Type: "session_notice", Message: "此账号已在其他页面打开，同一时间只能进行一场面试。"})
+		}
+		ws.workers.Go(func() { ws.keepPageAlive(ctx, pageID, multiple) })
+		ws.conn.SetPongHandler(func(string) error {
+			return ws.conn.SetReadDeadline(time.Now().Add(pageTTL))
+		})
+	}
 	for {
+		if ws.cfg.RedisStore != nil {
+			_ = ws.conn.SetReadDeadline(time.Now().Add(pageTTL))
+		}
 		_, rawMsg, err := ws.conn.ReadMessage()
 		if err != nil {
 			if ctx.Err() == nil && !websocket.IsCloseError(err, websocket.CloseNormalClosure, websocket.CloseGoingAway) {
@@ -76,6 +94,38 @@ func (ws *WSSession) Run(parent context.Context) {
 			ws.handleQuitInterview()
 		default:
 			ws.sendError("未知消息类型: " + msg.Type)
+		}
+	}
+}
+
+const pageTTL = time.Minute
+
+func (ws *WSSession) keepPageAlive(ctx context.Context, pageID string, notified bool) {
+	defer func() {
+		cleanup, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+		defer cancel()
+		if err := ws.cfg.RedisStore.RemovePage(cleanup, ws.userID, pageID); err != nil {
+			slog.Warn("移除面试页面失败", "error", err)
+		}
+	}()
+	ticker := time.NewTicker(pageTTL / 3)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+			if err := ws.conn.WriteControl(websocket.PingMessage, nil, time.Now().Add(5*time.Second)); err != nil {
+				_ = ws.conn.Close()
+				return
+			}
+			multiple, err := ws.cfg.RedisStore.TouchPage(ctx, ws.userID, pageID, pageTTL)
+			if err != nil {
+				slog.Warn("刷新面试页面失败", "error", err)
+			} else if notified && !multiple {
+				ws.sendMsg(ServerMsg{Type: "session_notice"})
+				notified = false
+			}
 		}
 	}
 }

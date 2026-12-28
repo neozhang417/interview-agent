@@ -3,6 +3,10 @@ package handler
 import (
 	"context"
 	"errors"
+	"log/slog"
+	"time"
+
+	"github.com/google/uuid"
 
 	"interview-agent/internal/entity"
 	"interview-agent/internal/graph"
@@ -57,6 +61,39 @@ func (ws *WSSession) handleStartInterview(ctx context.Context, jd, resume string
 func (ws *WSSession) runInterview(run *interviewRun, jdRaw, resumeRaw string) {
 	defer ws.finishInterview(run)
 	ctx := run.ctx
+	if ws.cfg.RedisStore == nil {
+		ws.sendError("暂时无法确认面试状态，请稍后重试。")
+		return
+	}
+	owner := uuid.NewString()
+	ok, err := ws.cfg.RedisStore.TryStartInterview(ctx, ws.userID, owner, interviewTTL)
+	if err != nil {
+		if ctx.Err() == nil {
+			slog.Error("获取面试锁失败", "error", err)
+			ws.sendError("暂时无法确认面试状态，请稍后重试。")
+		}
+		return
+	}
+	if !ok {
+		ws.sendError("此账号正在其他页面面试，请先结束那场面试。")
+		return
+	}
+	// 直到报告和记忆写入结束才释放。先停止续期，再解锁，最后通知客户端。
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		ws.renewInterview(run, owner, interviewTTL)
+	}()
+	defer func() {
+		run.cancel()
+		<-done
+		cleanup, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+		defer cancel()
+		if err := ws.cfg.RedisStore.ReleaseInterview(cleanup, ws.userID, owner); err != nil {
+			slog.Warn("释放面试锁失败，将等待自动过期", "error", err)
+		}
+	}()
+
 	jd, err := ws.resolveInput(ctx, jdRaw)
 	if err != nil {
 		if ctx.Err() == nil {
@@ -79,6 +116,32 @@ func (ws *WSSession) runInterview(run *interviewRun, jdRaw, resumeRaw string) {
 	_, err = orchestrator.RunInterview(ctx, jd, resume, ws.userID, ws.interviewCallbacks(run))
 	if err != nil && ctx.Err() == nil && !errors.Is(err, graph.ErrUserQuit) {
 		ws.sendError("面试流程出错: " + err.Error())
+	}
+}
+
+const interviewTTL = time.Minute
+
+func (ws *WSSession) renewInterview(run *interviewRun, owner string, ttl time.Duration) {
+	ticker := time.NewTicker(ttl / 3)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-run.ctx.Done():
+			return
+		case <-ticker.C:
+			ctx, cancel := context.WithTimeout(run.ctx, ttl/3)
+			ok, err := ws.cfg.RedisStore.RenewInterview(ctx, ws.userID, owner, ttl)
+			cancel()
+			if run.ctx.Err() != nil {
+				return
+			}
+			if !ok || err != nil {
+				run.cancel()
+				slog.Warn("面试锁失效，已取消面试", "error", err)
+				ws.sendError("无法继续保持面试会话，本次面试已停止，请稍后重试。")
+				return
+			}
+		}
 	}
 }
 

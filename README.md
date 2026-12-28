@@ -389,6 +389,10 @@ Content-Type: application/json
 
 连接：`ws://localhost:9090/ws?token=<jwt>`
 
+同一账号可以打开多个页面。新页面连接时如果已有其他页面在线，会收到 `session_notice` 提示，即使尚未开始面试。只剩该页面时，下次心跳会清除提示。
+
+每个账号同时只能进行一场面试。服务端从收到 `start_interview` 时开始占用名额，直到面试流程结束或断开后清理完成。其他页面尝试开始面试会收到 `error`，不会中断原面试。Redis 锁每 20 秒续期，服务异常退出后最多 60 秒过期。无法获取或续期时，服务端会拒绝开始或停止当前面试。
+
 客户端消息：
 
 ```json
@@ -412,6 +416,7 @@ Content-Type: application/json
 | `report` | 评估报告 |
 | `review_plan` | 复习计划 |
 | `upload_result` | 题库上传结果 |
+| `session_notice` | 多开页面提示，`message` 为空或缺省时清除提示 |
 | `interview_complete` | 面试结束 |
 | `error` | 错误 |
 
