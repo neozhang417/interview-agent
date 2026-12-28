@@ -15,9 +15,10 @@ type UserProfile struct {
 // WeakPoint 薄弱知识点
 type WeakPoint struct {
 	Topic      string    `json:"topic"`
-	Score      float64   `json:"score"`       // 最近一次得分
-	HitCount   int       `json:"hit_count"`   // 被考察次数
-	WrongCount int       `json:"wrong_count"` // 答错次数
+	Skills     []string  `json:"skills,omitempty"` // 用于岗位匹配，不单独计分
+	Score      float64   `json:"score"`            // 最近一次得分
+	HitCount   int       `json:"hit_count"`        // 被考察次数
+	WrongCount int       `json:"wrong_count"`      // 答错次数
 	LastSeen   time.Time `json:"last_seen"`
 }
 
@@ -27,4 +28,5 @@ type InterviewRecord struct {
 	Position     string    `json:"position"`
 	OverallScore float64   `json:"overall_score"`
 	Date         time.Time `json:"date"`
+	Topics       []string  `json:"topics,omitempty"` // 已作答的主考点名称
 }

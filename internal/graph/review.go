@@ -3,6 +3,7 @@ package graph
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"strings"
 	"time"
 
@@ -132,22 +133,23 @@ func (o *Orchestrator) nodeReviewPlan(ctx context.Context, ic *interviewCtx) err
 	ic.cb.OnReviewPlan(planMD)
 
 	// ===== 持久化面试记录 =====
-	_ = o.longTermMem.AddInterviewRecord(ctx, ic.userID, entity.InterviewRecord{
+	record := entity.InterviewRecord{
 		SessionID:    ic.session.ID,
 		Position:     ic.jdAnalysis.Position,
 		OverallScore: ic.report.OverallScore,
 		Date:         time.Now(),
-	})
+		Topics:       ic.report.Topics,
+	}
+	if err := o.longTermMem.AddInterviewRecord(ctx, ic.userID, record); err != nil {
+		slog.Warn("更新面试历史失败", "error", err)
+	}
 
 	if o.mysqlStore != nil {
 		reportJSON, _ := sonic.ConfigStd.MarshalToString(ic.report)
 		planJSON, _ := sonic.ConfigStd.MarshalToString(reviewPlan)
-		_ = o.mysqlStore.SaveInterviewRecord(ctx, ic.userID, entity.InterviewRecord{
-			SessionID:    ic.session.ID,
-			Position:     ic.jdAnalysis.Position,
-			OverallScore: ic.report.OverallScore,
-			Date:         time.Now(),
-		}, reportJSON, planJSON)
+		if err := o.mysqlStore.SaveInterviewRecord(ctx, ic.userID, record, reportJSON, planJSON); err != nil {
+			slog.Warn("保存面试记录失败", "error", err)
+		}
 	}
 
 	ic.cb.OnStageChange("completed", "面试流程全部完成！")

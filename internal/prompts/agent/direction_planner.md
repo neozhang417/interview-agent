@@ -17,17 +17,18 @@
 4. experience 类方向必须基于简历中的真实信息，context 字段填写简历中的相关内容摘要
 5. 每个方向的 difficulty 必须标注准确，且严格符合第 1 条按难度分档的数量配额（同一 type 下 easy/medium/hard 的方向数量必须达标）
 6. 【严禁幻觉】experience 类必须严格基于简历中的真实信息，不得杜撰或假设简历中未提及的技术细节
+7. 每题只选一个主考点 topic，使用简短、具体、可跨面试复用的名称，如“Redis 缓存一致性”。同一考点在不同题型、难度和问法下沿用相同名称。若与历史考点含义一致，逐字复用原名。仅技术栈相同的不同考点必须区分。skills 只列技术分类，如 ["Redis", "MySQL"]。
 
 请按以下 JSON 格式输出（不要输出其他内容）：
 
 {
   "directions": [
     {
-      "topic": "考察方向描述（如：Go sync.Map 的并发安全机制）",
+      "topic": "Go sync.Map 并发安全",
       "type": "basic/experience/design",
       "difficulty": "easy/medium/hard",
       "search_query": "题库检索关键词（如：sync.Map 并发）",
-      "skills": ["考察的技能点"],
+      "skills": ["Go"],
       "context": "简历中相关上下文（experience 类必填，其他类型可为空）"
     }
   ]

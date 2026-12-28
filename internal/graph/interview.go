@@ -128,25 +128,24 @@ func (o *Orchestrator) nodeInterview(ctx context.Context, ic *interviewCtx) erro
 					}
 				} else if errors.Is(faErr, ErrUserQuit) {
 					// 追问阶段退出，记录已有的主回答
-					state.QAHistory = append(state.QAHistory, qa)
 					userTerminated = true
-					ic.cb.OnStageChange("terminated", fmt.Sprintf("用户主动终止面试（已完成 %d/%d 题）", len(state.QAHistory), state.TotalQuestions))
-					break
 				}
 			}
 		}
 
 		state.QAHistory = append(state.QAHistory, qa)
+		if err := o.longTermMem.UpdateWeakPoints(ctx, userID, q.Topic, qa.Score, q.Skills...); err != nil {
+			slog.Warn("更新主考点薄弱记录失败", "question_num", asked, "error", err)
+		}
+		if userTerminated {
+			ic.cb.OnStageChange("terminated", fmt.Sprintf("用户主动终止面试（已完成 %d/%d 题）", len(state.QAHistory), state.TotalQuestions))
+			break
+		}
 
 		// 动态难度调节（阶段内，由 scheduler 维护；同步到 state 供报告/前端展示）
 		sched.record(score.Score)
 		state.ConsecutiveRight = sched.consecRight
 		state.ConsecutiveWrong = sched.consecWrong
-
-		// 更新薄弱点（长期记忆 → Redis + MySQL）
-		for _, skill := range q.Skills {
-			_ = o.longTermMem.UpdateWeakPoints(ctx, userID, skill, score.Score)
-		}
 	}
 
 	ic.userTerminated = userTerminated

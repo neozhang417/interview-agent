@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/cloudwego/eino/components/model"
@@ -30,6 +31,7 @@ func (e *Evaluator) Evaluate(ctx context.Context, state *entity.InterviewState, 
 	var qaText string
 	for i, qa := range state.QAHistory {
 		qaText += fmt.Sprintf("### 第 %d 题（%s / %s）\n", i+1, qa.Question.Type, qa.Question.Difficulty)
+		qaText += fmt.Sprintf("**主考点**：%s\n", qa.Question.Topic)
 		qaText += fmt.Sprintf("**题目**：%s\n", qa.Question.Content)
 		qaText += fmt.Sprintf("**回答**：%s\n", qa.UserAnswer)
 		qaText += fmt.Sprintf("**即时得分**：%.0f\n\n", qa.Score)
@@ -69,6 +71,13 @@ func (e *Evaluator) Evaluate(ctx context.Context, state *entity.InterviewState, 
 	result.SessionID = state.SessionID
 	result.CandidateName = candidateName
 	result.Position = position
+	// 名称只取自已答题目，不能由评估模型重新命名或补入未考察的方向。
+	result.Topics = nil
+	for _, qa := range state.QAHistory {
+		if topic := qa.Question.Topic; topic != "" && !slices.Contains(result.Topics, topic) {
+			result.Topics = append(result.Topics, topic)
+		}
+	}
 	result.CreatedAt = time.Now()
 
 	return result, nil

@@ -143,7 +143,8 @@ func (s *MySQLStore) LoadProfile(ctx context.Context, userID string) (*entity.Us
 	}
 
 	// 加载面试历史
-	histQuery := `SELECT session_id, position, overall_score, created_at
+	histQuery := `SELECT session_id, position, overall_score, created_at,
+			IF(JSON_VALID(report_json), JSON_EXTRACT(report_json, '$.topics'), NULL)
 		FROM interview_records WHERE user_id = ? ORDER BY created_at DESC LIMIT 20`
 	rows, err := s.db.QueryContext(ctx, histQuery, userID)
 	if err != nil {
@@ -153,8 +154,12 @@ func (s *MySQLStore) LoadProfile(ctx context.Context, userID string) (*entity.Us
 
 	for rows.Next() {
 		var rec entity.InterviewRecord
-		if err := rows.Scan(&rec.SessionID, &rec.Position, &rec.OverallScore, &rec.Date); err != nil {
+		var topics []byte
+		if err := rows.Scan(&rec.SessionID, &rec.Position, &rec.OverallScore, &rec.Date, &topics); err != nil {
 			continue
+		}
+		if len(topics) > 0 {
+			_ = json.Unmarshal(topics, &rec.Topics)
 		}
 		profile.InterviewHist = append(profile.InterviewHist, rec)
 	}

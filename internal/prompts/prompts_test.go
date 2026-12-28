@@ -27,14 +27,14 @@ func TestPromptFormats(t *testing.T) {
 		format string
 		args   []any
 	}{
-		{UpdateProfile, []any{"画像", 2, "Go", 85.5, "命中", "遗漏"}},
-		{Score, []any{"问题", "回答", "参考"}},
+		{UpdateProfile, []any{"画像", 2, "Go 调度", "Go", 85.5, "命中", "遗漏"}},
+		{Score, []any{"主考点", "问题", "回答", "参考"}},
 		{FollowUp, []any{"反馈", "遗漏"}},
 		{AskQuestion, []any{"问题"}},
 		{AnalyzeJD, []any{"JD"}},
 		{MatchResume, []any{"JD", "简历"}},
 		{ReviewPlan, []any{"报告"}},
-		{PlanDirections, []any{"JD", "匹配"}},
+		{PlanDirections, []any{"JD", "匹配", "历史主考点"}},
 		{WeakPoints, []any{"薄弱点"}},
 		{AssembleQuestions, []any{"JD", "匹配", "方向"}},
 		{TerminatedInterviewNote, []any{10, 3}},

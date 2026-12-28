@@ -1,5 +1,12 @@
 package entity
 
+import "strings"
+
+// TopicKey 只用于匹配，展示和持久化仍保留原名。
+func TopicKey(topic string) string {
+	return strings.ToLower(strings.Join(strings.Fields(topic), ""))
+}
+
 // BankQuestion 是题库解析、导入和检索共用的题目格式。
 type BankQuestion struct {
 	ID         string   `json:"id"`
@@ -43,6 +50,7 @@ type QuestionDistrib struct {
 // PlannedQuestion 规划的面试题
 type PlannedQuestion struct {
 	ID         string   `json:"id"`
+	Topic      string   `json:"topic"`      // 规划阶段确定的唯一主考点
 	Content    string   `json:"content"`    // 题目内容
 	Type       string   `json:"type"`       // 类型（basic/experience/design）
 	Difficulty string   `json:"difficulty"` // 难度（easy/medium/hard）

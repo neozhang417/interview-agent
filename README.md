@@ -321,9 +321,13 @@ START
 
 - `nodeQuestionPlan`：RAG 检索 + 出题规划；看它怎么把 JD/简历/题库拼成 prompt。
 - `nodeInterview`：动态难度 + 短期记忆 + 逐题评分 + 追问。
-- `nodeEvaluation`：汇总 QAHistory，生成报告并写长期记忆。
+- `nodeEvaluation`：汇总 QAHistory 生成报告，随后由 `nodeReviewPlan` 保存面试记录。
 
 每个节点都围绕 `interviewCtx` 读写，回调 `InterviewCallbacks` 负责把阶段变化、题目、评分推给前端。
+
+每道题在规划时确定一个主考点 `Topic`，题库原题和模型生成题都沿用该名称。比如一道题考查 `MVCC`，即使带有 `MySQL` 和 `数据库` 两个技能标签，也只用主回答的分数更新一次 `MVCC`。技能标签用于匹配岗位，追问不重复计分。
+
+报告的 `topics` 记录实际答过的考点。下次规划最多参考 30 个名称，优先采用与岗位相关的薄弱点，再从近期面试补充。程序忽略大小写和空白差异，其他同义表达由规划模型根据提示复用。旧版技能级薄弱点仍可指导选题，系统不会自动把它们拆成具体考点。
 
 ### 第 6 站：旁路能力
 

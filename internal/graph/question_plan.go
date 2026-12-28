@@ -4,12 +4,14 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"slices"
 	"strings"
 
 	"github.com/cloudwego/eino/schema"
 
 	"interview-agent/internal/const"
 	"interview-agent/internal/entity"
+	"interview-agent/internal/memory"
 )
 
 // nodeQuestionPlan 阶段 2.5 + 3：读取历史薄弱点 + 出题规划（Phase1 方向 + Phase2 检索/组装）
@@ -19,27 +21,20 @@ func (o *Orchestrator) nodeQuestionPlan(ctx context.Context, ic *interviewCtx) e
 	userID := ic.userID
 
 	// ===== 阶段 2.5：读取历史薄弱点（长期记忆），并按当前 JD 过滤 =====
-	var weakPointsContext string
-	weakPoints := o.longTermMem.GetWeakPoints(ctx, userID)
+	profile, err := o.longTermMem.GetProfile(ctx, userID)
+	if err != nil {
+		slog.Warn("读取历史考点失败，继续按当前岗位规划", "error", err)
+		profile = &entity.UserProfile{}
+	}
+	weakPoints, topics := planningHistory(profile, collectJDSkills(jdAnalysis))
 	if len(weakPoints) > 0 {
-		jdSkills := collectJDSkills(jdAnalysis)
-		var wpLines []string
-		for _, wp := range weakPoints {
-			if isWeakPointRelevant(wp.Topic, jdSkills) {
-				wpLines = append(wpLines, fmt.Sprintf("- %s：历史得分 %.0f，被考察 %d 次，答错 %d 次",
-					wp.Topic, wp.Score, wp.HitCount, wp.WrongCount))
-			}
-		}
-		if len(wpLines) > 0 {
-			weakPointsContext = strings.Join(wpLines, "\n")
-			ic.cb.OnStageChange("memory_loaded", fmt.Sprintf("已加载 %d 个与当前 JD 相关的历史薄弱点，将针对性出题", len(wpLines)))
-		}
+		ic.cb.OnStageChange("memory_loaded", fmt.Sprintf("已加载 %d 个与当前 JD 相关的历史薄弱点，将针对性出题", len(weakPoints)))
 	}
 
 	// ===== 阶段 3 Phase 1：规划出题方向 =====
 	ic.cb.OnStageChange("question_plan", "正在规划出题方向...")
 
-	dirPlan, err := o.questionPlanner.PlanDirections(ctx, jdAnalysis, matchResult, weakPointsContext)
+	dirPlan, err := o.questionPlanner.PlanDirections(ctx, jdAnalysis, matchResult, strings.Join(weakPoints, "\n"), topics)
 	if err != nil {
 		return err
 	}
@@ -119,6 +114,7 @@ func (o *Orchestrator) nodeQuestionPlan(ctx context.Context, ic *interviewCtx) e
 
 				matchedQuestions = append(matchedQuestions, entity.PlannedQuestion{
 					ID:         fmt.Sprintf("q%d", i+1),
+					Topic:      dir.Topic,
 					Content:    questionContent,
 					Type:       dir.Type,
 					Difficulty: dir.Difficulty,
@@ -185,6 +181,45 @@ func (o *Orchestrator) nodeQuestionPlan(ctx context.Context, ic *interviewCtx) e
 	return nil
 }
 
+// 薄弱点影响选题，历史名称只用于复用同一考点的叫法。
+func planningHistory(profile *entity.UserProfile, jdSkills []string) (weak []string, topics []string) {
+	const maxTopics = 30
+	topics = make([]string, 0, maxTopics)
+	seen := make(map[string]bool)
+	addTopic := func(topic string) {
+		key := entity.TopicKey(topic)
+		if key != "" && !seen[key] {
+			seen[key] = true
+			topics = append(topics, topic)
+		}
+	}
+	for _, wp := range memory.ActiveWeakPoints(profile) {
+		if !isWeakPointRelevant(wp.Topic, jdSkills) && !slices.ContainsFunc(wp.Skills, func(s string) bool {
+			return isWeakPointRelevant(s, jdSkills)
+		}) {
+			continue
+		}
+		// 旧版记录以技能名为键，只作为复习方向，不作为标准考点名。
+		if len(wp.Skills) > 0 {
+			addTopic(wp.Topic)
+		}
+		weak = append(weak, fmt.Sprintf("- %s：历史得分 %.0f，被考察 %d 次，答错 %d 次",
+			wp.Topic, wp.Score, wp.HitCount, wp.WrongCount))
+		if len(weak) == consts.WeakPointTopN {
+			break
+		}
+	}
+	for _, record := range profile.InterviewHist {
+		for _, topic := range record.Topics {
+			addTopic(topic)
+			if len(topics) >= maxTopics {
+				return weak, topics
+			}
+		}
+	}
+	return weak, topics
+}
+
 // collectJDSkills 收集 JD 中的所有技能关键词（小写）
 func collectJDSkills(jd *entity.JDAnalysis) []string {
 	var skills []string
@@ -202,9 +237,12 @@ func collectJDSkills(jd *entity.JDAnalysis) []string {
 
 // isWeakPointRelevant 判断薄弱点是否和当前 JD 技能相关（包含关系匹配）
 func isWeakPointRelevant(topic string, jdSkills []string) bool {
-	topicLower := strings.ToLower(topic)
+	topicLower := strings.ToLower(strings.TrimSpace(topic))
+	if topicLower == "" {
+		return false
+	}
 	for _, skill := range jdSkills {
-		if strings.Contains(topicLower, skill) || strings.Contains(skill, topicLower) {
+		if skill != "" && (strings.Contains(topicLower, skill) || strings.Contains(skill, topicLower)) {
 			return true
 		}
 	}
