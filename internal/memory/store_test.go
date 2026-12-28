@@ -3,6 +3,7 @@ package memory
 import (
 	"context"
 	"errors"
+	"slices"
 	"testing"
 
 	"interview-agent/internal/cache"
@@ -103,13 +104,20 @@ func TestFailedCacheUpdateDoesNotRollBackEWMA(t *testing.T) {
 	if err := local.SaveProfile(ctx, prev); err != nil {
 		t.Fatal(err)
 	}
-	for _, score := range []float64{40, 90} {
-		if err := m.UpdateWeakPoints(ctx, "alice", "MVCC", score); err != nil {
+	for _, answer := range []*entity.AnswerScore{
+		{Score: 40, KeyPointsHit: []string{"版本链"}, KeyPointsMissed: []string{"读视图"}},
+		{Score: 90, KeyPointsHit: []string{"读视图"}},
+	} {
+		if err := m.UpdateWeakPoints(ctx, "alice", "MVCC", answer); err != nil {
 			t.Fatal(err)
 		}
 	}
 	p, err := db.LoadProfile(ctx, "alice")
 	if err != nil || p == nil || len(p.WeakPoints) != 1 || p.WeakPoints[0].Score != 55 {
 		t.Fatalf("profile=%+v err=%v", p, err)
+	}
+	wp := p.WeakPoints[0]
+	if !slices.Equal(wp.MasteredPoints, []string{"版本链", "读视图"}) || len(wp.MissingPoints) != 0 {
+		t.Fatalf("cache failure lost topic progress: %+v", wp)
 	}
 }

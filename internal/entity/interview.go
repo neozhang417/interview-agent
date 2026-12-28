@@ -11,7 +11,13 @@ type InterviewState struct {
 	ConsecutiveRight  int                    `json:"consecutive_right"`  // 连续答对
 	ConsecutiveWrong  int                    `json:"consecutive_wrong"`  // 连续答错
 	QAHistory         []QAPair               `json:"qa_history"`         // 问答历史
-	CandidateProfile  string                 `json:"candidate_profile"`  // 候选人动态画像（面试过程中实时更新）
+	CandidateProfile  CandidateProfile       `json:"candidate_profile"`  // 候选人动态画像（面试过程中实时更新）
+}
+
+// CandidateProfile 仅在本场面试中维护，Topics 按标准化后的考点名索引。
+type CandidateProfile struct {
+	Topics map[string]TopicProfile `json:"topics"`
+	Facts  []string                `json:"facts,omitempty"` // 候选人主动补充的项目和实践经历
 }
 
 // QAPair 单次问答记录
@@ -29,5 +35,6 @@ type AnswerScore struct {
 	Feedback        string   `json:"feedback"`
 	KeyPointsHit    []string `json:"key_points_hit"`
 	KeyPointsMissed []string `json:"key_points_missed"`
+	NewFacts        []string `json:"new_facts,omitempty"`
 	ShouldFollowUp  bool     `json:"should_follow_up"`
 }

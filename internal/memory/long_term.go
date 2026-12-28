@@ -74,7 +74,7 @@ func (m *LongTermMemory) saveProfile(ctx context.Context, profile *entity.UserPr
 }
 
 // UpdateWeakPoints 每道主问题只记录一次，技能标签仅用于下次匹配 JD。
-func (m *LongTermMemory) UpdateWeakPoints(ctx context.Context, userID string, topic string, score float64, skills ...string) error {
+func (m *LongTermMemory) UpdateWeakPoints(ctx context.Context, userID string, topic string, answer *entity.AnswerScore, skills ...string) error {
 	topic = strings.TrimSpace(topic)
 	if topic == "" {
 		return nil
@@ -100,16 +100,9 @@ func (m *LongTermMemory) UpdateWeakPoints(ctx context.Context, userID string, to
 			break
 		}
 		found = true
-		if len(skills) > 0 {
-			wp.Skills = skills
-		}
-		// 旧记录的分数可直接作为初值。只平滑掌握程度，答错次数仍按单题得分统计。
-		wp.Score = (1-consts.WeakPointAlpha)*wp.Score + consts.WeakPointAlpha*score
-		wp.HitCount++
-		if score < 60 {
-			wp.WrongCount++
-		}
-		wp.LastSeen = now
+		previous := wp.Score
+		recordAnswer(wp, answer, skills, now)
+		wp.Score = (1-consts.WeakPointAlpha)*previous + consts.WeakPointAlpha*answer.Score
 		if wp.Score >= 80 {
 			profile.WeakPoints = append(profile.WeakPoints[:i], profile.WeakPoints[i+1:]...)
 		}
@@ -117,15 +110,10 @@ func (m *LongTermMemory) UpdateWeakPoints(ctx context.Context, userID string, to
 	}
 
 	// 得分 < 60 才记录为薄弱点
-	if !found && score < 60 {
-		profile.WeakPoints = append(profile.WeakPoints, entity.WeakPoint{
-			Topic:      topic,
-			Skills:     skills,
-			Score:      score,
-			HitCount:   1,
-			WrongCount: 1,
-			LastSeen:   now,
-		})
+	if !found && answer.Score < 60 {
+		wp := entity.TopicProfile{Topic: topic}
+		recordAnswer(&wp, answer, skills, now)
+		profile.WeakPoints = append(profile.WeakPoints, wp)
 	}
 
 	profile.UpdatedAt = now
@@ -152,11 +140,11 @@ func (m *LongTermMemory) AddInterviewRecord(ctx context.Context, userID string, 
 }
 
 // ActiveWeakPoints 过滤过期记录并按分数排序，调用方根据岗位筛选后再截取 Top N。
-func ActiveWeakPoints(profile *entity.UserProfile) []entity.WeakPoint {
+func ActiveWeakPoints(profile *entity.UserProfile) []entity.TopicProfile {
 	now := time.Now()
 
 	// 过滤掉超过 30 天的过期薄弱点
-	var active []entity.WeakPoint
+	var active []entity.TopicProfile
 	for _, wp := range profile.WeakPoints {
 		if now.Sub(wp.LastSeen) <= consts.WeakPointMaxAge {
 			active = append(active, wp)

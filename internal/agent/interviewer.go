@@ -114,33 +114,6 @@ func (iv *Interviewer) ScoreAnswer(ctx context.Context, question *entity.Planned
 	return result, nil
 }
 
-// UpdateCandidateProfile 根据本轮评分结果更新候选人动态画像
-func (iv *Interviewer) UpdateCandidateProfile(ctx context.Context, currentProfile string, questionNum int, question *entity.PlannedQuestion, score *entity.AnswerScore) (string, error) {
-	prevProfile := "（首次作答，暂无历史画像）"
-	if currentProfile != "" {
-		prevProfile = "当前画像：\n" + currentProfile
-	}
-
-	messages := []*schema.Message{
-		schema.UserMessage(fmt.Sprintf(prompts.UpdateProfile,
-			prevProfile,
-			questionNum,
-			question.Topic,
-			strings.Join(question.Skills, "、"),
-			score.Score,
-			strings.Join(score.KeyPointsHit, "、"),
-			strings.Join(score.KeyPointsMissed, "、"),
-		)),
-	}
-
-	resp, err := iv.chatModel.Generate(ctx, messages)
-	if err != nil {
-		return currentProfile, err
-	}
-
-	return resp.Content, nil
-}
-
 // FollowUp 基于候选人的实际回答动态生成追问
 // question: 当前题目，answer: 候选人的实际回答，feedback: 评分反馈，missedPoints: 遗漏的知识点
 func (iv *Interviewer) FollowUp(ctx context.Context, state *entity.InterviewState, question *entity.PlannedQuestion, answer string, feedback string, missedPoints []string, position string) (string, error) {

@@ -32,7 +32,6 @@ var (
 	ReviewPlannerSystem     = mustLoad("agent/review_planner.md")
 	InterviewerSystem       = mustLoad("agent/interviewer.md")
 
-	UpdateProfile           = mustLoad("agent/update_profile.md")
 	Score                   = mustLoad("agent/score.md")
 	FollowUp                = mustLoad("agent/follow_up.md")
 	AskQuestion             = mustLoad("agent/ask_question.md")

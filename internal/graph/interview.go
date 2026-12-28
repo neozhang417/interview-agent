@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"slices"
 	"strings"
 	"time"
 
@@ -13,6 +14,7 @@ import (
 
 	"interview-agent/internal/const"
 	"interview-agent/internal/entity"
+	"interview-agent/internal/memory"
 )
 
 // nodeInterview 阶段 4：模拟面试（含追问、动态难度调节、薄弱点更新，人在环阻塞交互）
@@ -90,13 +92,8 @@ func (o *Orchestrator) nodeInterview(ctx context.Context, ic *interviewCtx) erro
 		}
 		ic.cb.OnScore(score)
 
-		// 更新候选人动态画像
-		updatedProfile, profileErr := o.interviewer.UpdateCandidateProfile(ctx, state.CandidateProfile, asked, &q, score)
-		if profileErr != nil {
-			slog.Warn("候选人画像更新失败", "component", "interview", "question_num", asked, "error", profileErr)
-		} else {
-			state.CandidateProfile = updatedProfile
-		}
+		// 追问仅补充已答出的要点和自述事实，沿用主回答的分数。
+		result := *score
 
 		// 记录问答
 		qa := entity.QAPair{
@@ -125,6 +122,8 @@ func (o *Orchestrator) nodeInterview(ctx context.Context, ic *interviewCtx) erro
 					followUpScore, fsErr := o.interviewer.ScoreAnswer(ctx, &q, followUpAnswer)
 					if fsErr == nil {
 						ic.cb.OnScore(followUpScore)
+						result.KeyPointsHit = slices.Concat(score.KeyPointsHit, followUpScore.KeyPointsHit)
+						result.NewFacts = slices.Concat(score.NewFacts, followUpScore.NewFacts)
 					}
 				} else if errors.Is(faErr, ErrUserQuit) {
 					// 追问阶段退出，记录已有的主回答
@@ -134,7 +133,8 @@ func (o *Orchestrator) nodeInterview(ctx context.Context, ic *interviewCtx) erro
 		}
 
 		state.QAHistory = append(state.QAHistory, qa)
-		if err := o.longTermMem.UpdateWeakPoints(ctx, userID, q.Topic, qa.Score, q.Skills...); err != nil {
+		memory.UpdateCandidateProfile(&state.CandidateProfile, &q, &result)
+		if err := o.longTermMem.UpdateWeakPoints(ctx, userID, q.Topic, &result, q.Skills...); err != nil {
 			slog.Warn("更新主考点薄弱记录失败", "question_num", asked, "error", err)
 		}
 		if userTerminated {

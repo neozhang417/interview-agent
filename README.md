@@ -258,7 +258,7 @@ interview-agent/
 
 - 系统消息和用户消息分别维护。例如 [jd_analyzer.md](internal/prompts/agent/jd_analyzer.md) 定义分析规则，[analyze_jd.md](internal/prompts/agent/analyze_jd.md) 负责插入待分析的 JD。
 - 使用 `fmt.Sprintf` 的模板（如 [question_parser.md](internal/prompts/loader/question_parser.md)）要保留 `%s`、`%d`、`%.0f` 等占位符的类型和顺序，正文中的百分号写成 `%%`。结构化输出要保留 JSON 字段名。
-- [interviewer.md](internal/prompts/agent/interviewer.md) 使用 Go 的 `text/template`，提问、流式提问和追问共用此模板。请保留岗位、题号、总题数、难度变量和控制候选人画像的 `{{if .CandidateProfile}}…{{end}}`。
+- [interviewer.md](internal/prompts/agent/interviewer.md) 使用 Go 的 `text/template`，提问、流式提问和追问共用此模板。请保留岗位、题号、总题数、难度变量和控制候选人画像展示的条件判断。
 
 新增提示词时，在对应模块创建 `.md` 并在 `prompts.go` 注册。修改后运行 `go test ./internal/prompts ./internal/agent`，再重新构建程序或 Docker 镜像使变更生效。
 
@@ -336,6 +336,8 @@ START
 每个节点都围绕 `interviewCtx` 读写，回调 `InterviewCallbacks` 负责把阶段变化、题目、评分推给前端。
 
 每道题在规划时确定一个主考点 `Topic`，题库原题和模型生成题都沿用该名称。比如一道题考查 `MVCC`，即使带有 `MySQL` 和 `数据库` 两个技能标签，也只用主回答的分数更新一次 `MVCC`。技能标签用于匹配岗位，追问不重复计分。
+
+评分模型在同一次调用中提取命中要点、遗漏要点和候选人主动说明的经历（`new_facts`）。本场画像 `CandidateProfile` 按考点保留最近一次主回答得分和要点，补充经历仅用于本场提问。追问可以补充经历和已答出的要点。下次规划时，长期画像中仍未掌握的要点会用于针对性出题。
 
 某考点首次低于 60 分时，系统用当次得分建立薄弱记录。之后按指数加权移动平均（EWMA）更新，`新分 = 0.7 × 上次加权分 + 0.3 × 本次得分`，加权分达到 80 时移除。答错次数仍按单次得分低于 60 统计。超过 30 天未考察的记录不参与后续加权。
 
