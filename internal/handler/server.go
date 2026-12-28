@@ -13,10 +13,10 @@ import (
 
 	"interview-agent/internal/agent"
 	"interview-agent/internal/auth"
+	"interview-agent/internal/cache"
 	"interview-agent/internal/const"
 	"interview-agent/internal/graph"
 	"interview-agent/internal/skill"
-	"interview-agent/internal/storage/redis"
 )
 
 var upgrader = websocket.Upgrader{
@@ -26,7 +26,7 @@ var upgrader = websocket.Upgrader{
 // ServerConfig 包含面试编排、认证、文件去重、聊天和技能服务所需的依赖。
 type ServerConfig struct {
 	graph.OrchestratorConfig
-	RedisStore    *redis.RedisStore
+	RedisStore    *cache.RedisStore
 	ChatAgent     *agent.ChatAgent
 	SkillRegistry *skill.SkillRegistry
 	AuthService   *auth.Service

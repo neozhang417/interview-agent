@@ -4,12 +4,12 @@ import (
 	"testing"
 	"time"
 
+	"interview-agent/internal/cache"
 	"interview-agent/internal/const"
-	"interview-agent/internal/storage/cache"
 )
 
 func TestWeakPointsIndependentWithinSkill(t *testing.T) {
-	m := NewLongTermMemory(nil)
+	m := NewLongTermMemory(nil, nil, nil)
 	update := func(topic string, score float64) {
 		t.Helper()
 		if err := m.UpdateWeakPoints(t.Context(), "u", topic, score, "Redis"); err != nil {
@@ -30,11 +30,19 @@ func TestWeakPointsIndependentWithinSkill(t *testing.T) {
 		t.Fatalf("unexpected repeated topic: %+v", wp)
 	}
 	update("REDIS 缓存穿透", 90)
+	p, err = m.GetProfile(t.Context(), "u")
+	if err != nil {
+		t.Fatal(err)
+	}
 	if len(p.WeakPoints) != 2 || p.WeakPoints[0].Score != 61.3 {
 		t.Fatalf("one high score should not clear the topic: %+v", p.WeakPoints)
 	}
 	update("Redis 缓存穿透", 100)
 	update("Redis 缓存穿透", 100)
+	p, err = m.GetProfile(t.Context(), "u")
+	if err != nil {
+		t.Fatal(err)
+	}
 	if len(p.WeakPoints) != 1 || p.WeakPoints[0].Topic != "Redis 缓存击穿" || p.WeakPoints[0].Score != 50 {
 		t.Fatalf("mastery affected another topic: %+v", p.WeakPoints)
 	}
@@ -55,7 +63,7 @@ func TestWeakPointEWMAAcrossInterviews(t *testing.T) {
 		{94, 0, 0, 0},  // 加权分恰好为 80，移除
 		{45, 45, 1, 1}, // 再次薄弱时重新开始
 	} {
-		m := NewLongTermMemory(store)
+		m := NewLongTermMemory(store, nil, nil)
 		if err := m.UpdateWeakPoints(t.Context(), "u", "MVCC", step.raw, "MySQL"); err != nil {
 			t.Fatal(err)
 		}
@@ -79,7 +87,8 @@ func TestWeakPointEWMAAcrossInterviews(t *testing.T) {
 }
 
 func TestExpiredTopicDoesNotAffectEWMA(t *testing.T) {
-	m := NewLongTermMemory(nil)
+	store := cache.NewMemoryStore()
+	m := NewLongTermMemory(store, nil, nil)
 	if err := m.UpdateWeakPoints(t.Context(), "u", "MVCC", 30); err != nil {
 		t.Fatal(err)
 	}
@@ -88,7 +97,14 @@ func TestExpiredTopicDoesNotAffectEWMA(t *testing.T) {
 		t.Fatal(err)
 	}
 	p.WeakPoints[0].LastSeen = time.Now().Add(-consts.WeakPointMaxAge - time.Hour)
+	if err := store.SaveProfile(t.Context(), p); err != nil {
+		t.Fatal(err)
+	}
 	if err := m.UpdateWeakPoints(t.Context(), "u", "MVCC", 90); err != nil {
+		t.Fatal(err)
+	}
+	p, err = m.GetProfile(t.Context(), "u")
+	if err != nil {
 		t.Fatal(err)
 	}
 	if len(p.WeakPoints) != 0 {

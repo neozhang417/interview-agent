@@ -16,7 +16,6 @@ import (
 	"interview-agent/internal/mcp"
 	"interview-agent/internal/memory"
 	"interview-agent/internal/rag"
-	"interview-agent/internal/storage/mysql"
 )
 
 // ErrUserQuit 用户主动终止面试
@@ -39,18 +38,16 @@ type Orchestrator struct {
 	milvusStore *rag.MilvusStore   // Milvus 向量存储（支持按用户过滤）
 	bm25Manager *rag.BM25Manager   // BM25 按用户管理
 	reranker    rag.RerankStrategy // 重排策略（LLM / cross-encoder / none，可切换）
-
-	// 持久化
-	mysqlStore *mysql.MySQLStore // MySQL（保存面试记录）
 }
 
 // OrchestratorConfig 编排器配置
 type OrchestratorConfig struct {
 	ChatModel      model.ToolCallingChatModel
-	Store          memory.Store        // Redis+MySQL 组合存储
+	ProfileDAO     memory.ProfileStore
+	ProfileCache   memory.ProfileStore
+	InterviewDAO   memory.InterviewWriter
 	MilvusStore    *rag.MilvusStore    // Milvus 向量存储（支持按用户检索/删除）
 	BM25Manager    *rag.BM25Manager    // BM25 按用户管理
-	MySQLStore     *mysql.MySQLStore   // MySQL 直接引用（保存面试记录）
 	GitHubSearcher *mcp.GitHubSearcher // GitHub MCP 搜索器（可选，用于复习计划推荐）
 	RerankerType   string              // 重排策略：cross-encoder（默认）/ llm / none
 	RerankModel    string              // cross-encoder 重排模型名（默认 gte-rerank-v2）
@@ -92,11 +89,10 @@ func NewOrchestrator(cfg *OrchestratorConfig) *Orchestrator {
 		evaluator:       agent.NewEvaluator(cfg.ChatModel),
 		reviewPlanner:   agent.NewReviewPlanner(cfg.ChatModel),
 		shortTermMem:    memory.NewShortTermMemory(20),
-		longTermMem:     memory.NewLongTermMemory(cfg.Store),
+		longTermMem:     memory.NewLongTermMemory(cfg.ProfileDAO, cfg.ProfileCache, cfg.InterviewDAO),
 		milvusStore:     cfg.MilvusStore,
 		bm25Manager:     cfg.BM25Manager,
 		reranker:        newReranker(cfg),
-		mysqlStore:      cfg.MySQLStore,
 	}
 
 	// 设置 GitHub MCP 搜索器（可选）

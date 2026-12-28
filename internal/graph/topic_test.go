@@ -10,10 +10,10 @@ import (
 	"github.com/cloudwego/eino/components/model"
 	"github.com/cloudwego/eino/schema"
 
+	"interview-agent/internal/cache"
 	"interview-agent/internal/entity"
 	"interview-agent/internal/prompts"
 	"interview-agent/internal/rag"
-	"interview-agent/internal/storage/cache"
 )
 
 type topicModel struct {
@@ -84,7 +84,7 @@ func TestTopicsAcrossInterviews(t *testing.T) {
 	want := []string{"MVCC", "Redis 缓存一致性"}
 	for i := 1; i <= 2; i++ {
 		m := &topicModel{secondRun: i == 2}
-		o := NewOrchestrator(&OrchestratorConfig{ChatModel: m, Store: store, RerankerType: "none", BM25Manager: bm})
+		o := NewOrchestrator(&OrchestratorConfig{ChatModel: m, ProfileDAO: store, RerankerType: "none", BM25Manager: bm})
 		session, err := o.RunInterview(t.Context(), "JD", "resume", "u", cb)
 		if err != nil {
 			t.Fatal(err)
