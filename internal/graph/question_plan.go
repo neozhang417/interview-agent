@@ -9,6 +9,7 @@ import (
 
 	"github.com/cloudwego/eino/schema"
 
+	"interview-agent/common"
 	"interview-agent/internal/const"
 	"interview-agent/internal/entity"
 	"interview-agent/internal/memory"
@@ -187,7 +188,7 @@ func planningHistory(profile *entity.UserProfile, jdSkills []string) (weak []str
 	topics = make([]string, 0, maxTopics)
 	seen := make(map[string]bool)
 	addTopic := func(topic string) {
-		key := entity.TopicKey(topic)
+		key := common.TopicKey(topic)
 		if key != "" && !seen[key] {
 			seen[key] = true
 			topics = append(topics, topic)
@@ -203,7 +204,7 @@ func planningHistory(profile *entity.UserProfile, jdSkills []string) (weak []str
 		if len(wp.Skills) > 0 {
 			addTopic(wp.Topic)
 		}
-		weak = append(weak, fmt.Sprintf("- %s：历史得分 %.0f，被考察 %d 次，答错 %d 次",
+		weak = append(weak, fmt.Sprintf("- %s：历史加权分 %.2f，被考察 %d 次，答错 %d 次",
 			wp.Topic, wp.Score, wp.HitCount, wp.WrongCount))
 		if len(weak) == consts.WeakPointTopN {
 			break

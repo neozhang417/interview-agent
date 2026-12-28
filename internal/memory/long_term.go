@@ -7,6 +7,7 @@ import (
 	"sync"
 	"time"
 
+	"interview-agent/common"
 	"interview-agent/internal/const"
 	"interview-agent/internal/entity"
 )
@@ -76,28 +77,34 @@ func (m *LongTermMemory) UpdateWeakPoints(ctx context.Context, userID string, to
 	m.mu.Lock()
 	defer m.mu.Unlock()
 
-	// 查找已有薄弱点
-	key := entity.TopicKey(topic)
+	now := time.Now()
+	key := common.TopicKey(topic)
 	found := false
 	for i := range profile.WeakPoints {
-		if entity.TopicKey(profile.WeakPoints[i].Topic) == key {
-			if len(skills) > 0 {
-				profile.WeakPoints[i].Skills = skills
-			}
-			profile.WeakPoints[i].Score = score
-			profile.WeakPoints[i].HitCount++
-			if score < 60 {
-				profile.WeakPoints[i].WrongCount++
-			}
-			profile.WeakPoints[i].LastSeen = time.Now()
-			found = true
-
-			// 得分 >= 80 说明已掌握，移除薄弱点
-			if score >= 80 {
-				profile.WeakPoints = append(profile.WeakPoints[:i], profile.WeakPoints[i+1:]...)
-			}
+		wp := &profile.WeakPoints[i]
+		if common.TopicKey(wp.Topic) != key {
+			continue
+		}
+		// 过期考点重新按首次作答处理，旧分数不参与本轮加权。
+		if now.Sub(wp.LastSeen) > consts.WeakPointMaxAge {
+			profile.WeakPoints = append(profile.WeakPoints[:i], profile.WeakPoints[i+1:]...)
 			break
 		}
+		found = true
+		if len(skills) > 0 {
+			wp.Skills = skills
+		}
+		// 旧记录的分数可直接作为初值。只平滑掌握程度，答错次数仍按单题得分统计。
+		wp.Score = (1-consts.WeakPointAlpha)*wp.Score + consts.WeakPointAlpha*score
+		wp.HitCount++
+		if score < 60 {
+			wp.WrongCount++
+		}
+		wp.LastSeen = now
+		if wp.Score >= 80 {
+			profile.WeakPoints = append(profile.WeakPoints[:i], profile.WeakPoints[i+1:]...)
+		}
+		break
 	}
 
 	// 得分 < 60 才记录为薄弱点
@@ -108,11 +115,11 @@ func (m *LongTermMemory) UpdateWeakPoints(ctx context.Context, userID string, to
 			Score:      score,
 			HitCount:   1,
 			WrongCount: 1,
-			LastSeen:   time.Now(),
+			LastSeen:   now,
 		})
 	}
 
-	profile.UpdatedAt = time.Now()
+	profile.UpdatedAt = now
 
 	// 持久化
 	if m.store != nil {

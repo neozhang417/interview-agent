@@ -68,7 +68,7 @@ func normalizeTopics(directions []entity.QuestionDirection, known []string) erro
 	names := make(map[string]string)
 	canonical := func(raw string) string {
 		name := strings.Join(strings.Fields(raw), " ")
-		key := entity.TopicKey(name)
+		key := common.TopicKey(name)
 		if prev, ok := names[key]; ok {
 			return prev
 		}
