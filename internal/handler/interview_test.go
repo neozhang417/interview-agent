@@ -17,6 +17,7 @@ import (
 	"github.com/gorilla/websocket"
 	goredis "github.com/redis/go-redis/v9"
 
+	"interview-agent/internal/agent"
 	"interview-agent/internal/graph"
 	"interview-agent/internal/storage/redis"
 )
@@ -195,13 +196,26 @@ func TestShutdownCancelsActiveInterview(t *testing.T) {
 	}
 }
 
-// 两个独立的服务实例共享 Redis，模拟同一账号复制标签页后并发开始面试。
+type countingChatModel struct {
+	model.BaseChatModel
+	calls chan struct{}
+}
+
+func (m *countingChatModel) Stream(context.Context, []*schema.Message, ...model.Option) (*schema.StreamReader[*schema.Message], error) {
+	m.calls <- struct{}{}
+	return schema.StreamReaderFromArray([]*schema.Message{schema.AssistantMessage("ok", nil)}), nil
+}
+
+// 两个实例共享 Redis，第二个页面直接发送 WebSocket 消息也不能调用模型。
 func TestSingleActiveInterview(t *testing.T) {
 	db := miniredis.RunT(t)
 	m := &blockingModel{started: make(chan struct{}, 3), stopped: make(chan struct{}, 3)}
+	chat := &countingChatModel{calls: make(chan struct{}, 5)}
 	dial := func() (*websocket.Conn, *Server) {
 		t.Helper()
-		server := NewServer(testServerConfig(t, m, db))
+		cfg := testServerConfig(t, m, db)
+		cfg.ChatAgent = agent.NewChatAgent(chat)
+		server := NewServer(cfg)
 		srv := httptest.NewServer(server.routes())
 		t.Cleanup(func() {
 			srv.Close()
@@ -217,7 +231,7 @@ func TestSingleActiveInterview(t *testing.T) {
 	}
 	send := func(c *websocket.Conn, kind string) {
 		t.Helper()
-		if err := c.WriteJSON(ClientMsg{Type: kind, JD: "Go", Resume: "开发"}); err != nil {
+		if err := c.WriteJSON(ClientMsg{Type: kind, Content: "你好", JD: "Go", Resume: "开发"}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -233,29 +247,47 @@ func TestSingleActiveInterview(t *testing.T) {
 		return msg
 	}
 
-	first, _ := dial()
-	// 等待第一张页面登记完成，两张页面都没有开始面试。
-	send(first, "unknown")
-	read(first, "error")
-	second, secondServer := dial()
-	if msg := read(second, "session_notice"); !strings.Contains(msg.Message, "其他页面") {
+	first, firstServer := dial()
+	ask := func(c *websocket.Conn) {
+		t.Helper()
+		send(c, "chat")
+		read(c, "chat_start")
+		read(c, "chat_delta")
+		read(c, "chat_reply")
+	}
+	ask(first)
+	second, _ := dial()
+	if msg := read(second, "session_notice"); !strings.Contains(msg.Message, "只读") {
 		t.Fatalf("missing notice: %+v", msg)
 	}
-
+	reject := func(kind string) {
+		t.Helper()
+		send(second, kind)
+		if msg := read(second, "error"); !strings.Contains(msg.Message, "只读") {
+			t.Fatalf("missing conflict: %+v", msg)
+		}
+	}
+	reject("chat")
+	reject("upload_questions")
+	reject("start_interview")
 	send(first, "start_interview")
 	read(first, "stage_change")
-	send(second, "start_interview")
-	if msg := read(second, "error"); !strings.Contains(msg.Message, "其他页面") {
-		t.Fatalf("missing conflict: %+v", msg)
-	}
-	read(second, "interview_complete")
-	send(second, "quit_interview")
+	reject("chat")
+	reject("answer")
+	reject("quit_interview")
 	send(first, "quit_interview")
 	read(first, "interview_complete")
+	reject("chat")
+	if len(chat.calls) != 1 {
+		t.Fatalf("unexpected chat calls before takeover: %d", len(chat.calls))
+	}
+
+	first.Close()
+	firstServer.sessions.Wait()
+	if msg := read(second, "session_notice"); msg.Message != "" {
+		t.Fatalf("unexpected notice after takeover: %+v", msg)
+	}
+	ask(second)
 	send(second, "start_interview")
 	read(second, "stage_change")
-	second.Close()
-	secondServer.sessions.Wait()
-	send(first, "start_interview")
-	read(first, "stage_change")
 }

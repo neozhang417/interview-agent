@@ -46,28 +46,39 @@ func TestInterviewOwnership(t *testing.T) {
 	start("a", "third", true)
 }
 
-func TestPagePresence(t *testing.T) {
+func TestPageOwnership(t *testing.T) {
 	db := miniredis.RunT(t)
 	client := goredis.NewClient(&goredis.Options{Addr: db.Addr()})
 	defer client.Close()
 	store := NewRedisStore(client)
 	ctx := t.Context()
-	touch := func(user, page string, want bool) {
+	claim := func(user, page string, want bool) {
 		t.Helper()
-		if multiple, err := store.TouchPage(ctx, user, page, time.Minute); err != nil || multiple != want {
-			t.Fatalf("touch %s/%s: %t %v, want %t", user, page, multiple, err, want)
+		if active, err := store.TryActivatePage(ctx, user, page, time.Minute); err != nil || active != want {
+			t.Fatalf("claim %s/%s: %t %v, want %t", user, page, active, err, want)
 		}
 	}
-	touch("a", "first", false)
-	touch("a", "first", false)
-	touch("b", "other", false)
-	touch("a", "second", true)
-	if err := store.RemovePage(ctx, "a", "first"); err != nil {
+	renew := func(page string, want bool) {
+		t.Helper()
+		if active, err := store.RenewPage(ctx, "a", page, time.Minute); err != nil || active != want {
+			t.Fatalf("renew %s: %t %v, want %t", page, active, err, want)
+		}
+	}
+	claim("a", "first", true)
+	claim("b", "other", true)
+	claim("a", "second", false)
+	db.FastForward(40 * time.Second)
+	renew("first", true)
+	db.FastForward(40 * time.Second)
+	claim("a", "second", false)
+	renew("second", false)
+	db.FastForward(21 * time.Second)
+	claim("a", "second", true)
+	renew("first", false)
+	if err := store.ReleasePage(ctx, "a", "first"); err != nil {
 		t.Fatal(err)
 	}
-	touch("a", "second", false)
-	db.FastForward(time.Minute)
-	touch("a", "third", false)
+	renew("second", true)
 }
 
 func TestConcurrentStartsHaveOneWinner(t *testing.T) {
