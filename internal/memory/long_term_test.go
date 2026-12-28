@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"interview-agent/internal/const"
+	"interview-agent/internal/entity"
 	"interview-agent/internal/storage/cache"
 )
 
@@ -12,7 +13,7 @@ func TestWeakPointsIndependentWithinSkill(t *testing.T) {
 	m := NewLongTermMemory(nil)
 	update := func(topic string, score float64) {
 		t.Helper()
-		if err := m.UpdateWeakPoints(t.Context(), "u", topic, score, "Redis"); err != nil {
+		if err := m.UpdateWeakPoints(t.Context(), "u", topic, &entity.AnswerScore{Score: score}, "Redis"); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -56,7 +57,7 @@ func TestWeakPointEWMAAcrossInterviews(t *testing.T) {
 		{45, 45, 1, 1}, // 再次薄弱时重新开始
 	} {
 		m := NewLongTermMemory(store)
-		if err := m.UpdateWeakPoints(t.Context(), "u", "MVCC", step.raw, "MySQL"); err != nil {
+		if err := m.UpdateWeakPoints(t.Context(), "u", "MVCC", &entity.AnswerScore{Score: step.raw}, "MySQL"); err != nil {
 			t.Fatal(err)
 		}
 		p, err := store.LoadProfile(t.Context(), "u")
@@ -80,7 +81,7 @@ func TestWeakPointEWMAAcrossInterviews(t *testing.T) {
 
 func TestExpiredTopicDoesNotAffectEWMA(t *testing.T) {
 	m := NewLongTermMemory(nil)
-	if err := m.UpdateWeakPoints(t.Context(), "u", "MVCC", 30); err != nil {
+	if err := m.UpdateWeakPoints(t.Context(), "u", "MVCC", &entity.AnswerScore{Score: 30}); err != nil {
 		t.Fatal(err)
 	}
 	p, err := m.GetProfile(t.Context(), "u")
@@ -88,7 +89,7 @@ func TestExpiredTopicDoesNotAffectEWMA(t *testing.T) {
 		t.Fatal(err)
 	}
 	p.WeakPoints[0].LastSeen = time.Now().Add(-consts.WeakPointMaxAge - time.Hour)
-	if err := m.UpdateWeakPoints(t.Context(), "u", "MVCC", 90); err != nil {
+	if err := m.UpdateWeakPoints(t.Context(), "u", "MVCC", &entity.AnswerScore{Score: 90}); err != nil {
 		t.Fatal(err)
 	}
 	if len(p.WeakPoints) != 0 {

@@ -204,8 +204,12 @@ func planningHistory(profile *entity.UserProfile, jdSkills []string) (weak []str
 		if len(wp.Skills) > 0 {
 			addTopic(wp.Topic)
 		}
-		weak = append(weak, fmt.Sprintf("- %s：历史加权分 %.2f，被考察 %d 次，答错 %d 次",
-			wp.Topic, wp.Score, wp.HitCount, wp.WrongCount))
+		line := fmt.Sprintf("- %s：历史加权分 %.2f，被考察 %d 次，答错 %d 次",
+			wp.Topic, wp.Score, wp.HitCount, wp.WrongCount)
+		if len(wp.MissingPoints) > 0 {
+			line += "，优先考察：" + strings.Join(wp.MissingPoints, "、")
+		}
+		weak = append(weak, line)
 		if len(weak) == consts.WeakPointTopN {
 			break
 		}

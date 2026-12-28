@@ -27,7 +27,6 @@ func TestPromptFormats(t *testing.T) {
 		format string
 		args   []any
 	}{
-		{UpdateProfile, []any{"画像", 2, "Go 调度", "Go", 85.5, "命中", "遗漏"}},
 		{Score, []any{"主考点", "问题", "回答", "参考"}},
 		{FollowUp, []any{"反馈", "遗漏"}},
 		{AskQuestion, []any{"问题"}},
