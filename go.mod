@@ -3,6 +3,7 @@ module interview-agent
 go 1.26.1
 
 require (
+	github.com/alicebob/miniredis/v2 v2.35.0
 	github.com/bytedance/sonic v1.16.0
 	github.com/cloudwego/eino v0.8.11
 	github.com/cloudwego/eino-ext/components/embedding/openai v0.0.0-20260424065505-3b3b8b5db0d0
@@ -67,6 +68,7 @@ require (
 	github.com/wk8/go-ordered-map/v2 v2.1.8 // indirect
 	github.com/yargevad/filepathx v1.0.0 // indirect
 	github.com/yosida95/uritemplate/v3 v3.0.2 // indirect
+	github.com/yuin/gopher-lua v1.1.1 // indirect
 	go.uber.org/atomic v1.11.0 // indirect
 	golang.org/x/arch v0.15.0 // indirect
 	golang.org/x/exp v0.0.0-20250305212735-054e65f0b394 // indirect

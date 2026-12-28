@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/cloudwego/eino/schema"
+	"github.com/google/uuid"
 	"github.com/gorilla/websocket"
 
 	"interview-agent/common"
@@ -48,13 +49,41 @@ func (ws *WSSession) Run(parent context.Context) {
 	stop := context.AfterFunc(parent, func() { _ = ws.conn.Close() })
 	defer stop()
 
+	if ws.cfg.RedisStore == nil {
+		ws.sendError("暂时无法确认页面状态，请稍后重试。")
+		return
+	}
+	pageID := uuid.NewString()
+	active, err := ws.cfg.RedisStore.TryActivatePage(ctx, ws.userID, pageID, pageTTL)
+	if err != nil {
+		slog.Warn("登记页面失败", "error", err)
+		ws.sendMsg(ServerMsg{Type: "session_notice", Message: "暂时无法确认页面状态，正在重试。"})
+	} else if !active {
+		ws.sendMsg(ServerMsg{Type: "session_notice", Message: readOnlyNotice})
+	}
+	ws.workers.Go(func() { ws.keepPageAlive(ctx, cancel, pageID, active) })
+	ws.conn.SetPongHandler(func(string) error {
+		return ws.conn.SetReadDeadline(time.Now().Add(pageTTL))
+	})
 	for {
+		_ = ws.conn.SetReadDeadline(time.Now().Add(pageTTL))
 		_, rawMsg, err := ws.conn.ReadMessage()
 		if err != nil {
 			if ctx.Err() == nil && !websocket.IsCloseError(err, websocket.CloseNormalClosure, websocket.CloseGoingAway) {
 				slog.Warn("WebSocket 读取失败", "component", "websocket", "user_id", ws.userID, "error", err)
 			}
 			return
+		}
+
+		// 每条消息都核对 Redis 中的页面归属，避免绕过前端或过期连接继续调用模型。
+		ok, err := ws.cfg.RedisStore.RenewPage(ctx, ws.userID, pageID, pageTTL)
+		if err != nil {
+			ws.sendError("暂时无法确认页面状态，请稍后重试。")
+			continue
+		}
+		if !ok {
+			ws.sendError(readOnlyNotice)
+			continue
 		}
 
 		var msg ClientMsg
@@ -76,6 +105,59 @@ func (ws *WSSession) Run(parent context.Context) {
 			ws.handleQuitInterview()
 		default:
 			ws.sendError("未知消息类型: " + msg.Type)
+		}
+	}
+}
+
+const (
+	pageTTL        = time.Minute
+	pageRetry      = 2 * time.Second
+	readOnlyNotice = "此账号已在其他页面打开，当前页面只读。关闭原页面后，这里会自动恢复。"
+)
+
+func (ws *WSSession) keepPageAlive(ctx context.Context, cancel context.CancelFunc, pageID string, active bool) {
+	store := ws.cfg.RedisStore
+	defer func() {
+		if !active {
+			return
+		}
+		cleanup, stop := context.WithTimeout(context.Background(), 3*time.Second)
+		defer stop()
+		if err := store.ReleasePage(cleanup, ws.userID, pageID); err != nil {
+			slog.Warn("释放页面失败", "error", err)
+		}
+	}()
+	ticker := time.NewTicker(pageRetry)
+	defer ticker.Stop()
+	if active {
+		ticker.Reset(pageTTL / 3)
+	}
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+			if err := ws.conn.WriteControl(websocket.PingMessage, nil, time.Now().Add(5*time.Second)); err != nil {
+				cancel()
+				_ = ws.conn.Close()
+				return
+			}
+			if !active {
+				ok, err := store.TryActivatePage(ctx, ws.userID, pageID, pageTTL)
+				if err == nil && ok {
+					active = true
+					ticker.Reset(pageTTL / 3)
+					ws.sendMsg(ServerMsg{Type: "session_notice"})
+				}
+				continue
+			}
+			ok, err := store.RenewPage(ctx, ws.userID, pageID, pageTTL)
+			if err != nil || !ok {
+				// 失去归属时取消正在执行的任务，让客户端重新连接并确认身份。
+				cancel()
+				_ = ws.conn.Close()
+				return
+			}
 		}
 	}
 }

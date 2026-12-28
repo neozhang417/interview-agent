@@ -389,6 +389,10 @@ Content-Type: application/json
 
 连接：`ws://localhost:9090/ws?token=<jwt>`
 
+同一账号同时只能有一个页面提交请求。后打开的页面会收到 `session_notice` 并进入只读状态。服务端会在处理每条消息前校验页面归属，拦截其他页面的自由提问、技能调用、题库上传和面试操作。原页面关闭后，等待中的页面每 2 秒尝试接管，只有一个能恢复提交。
+
+面试另有独立的 Redis 锁，从开始面试一直持有到报告和记忆写入结束，防止页面切换时两场面试重叠。页面和面试锁每 20 秒续期，服务异常退出后最多 60 秒过期。
+
 客户端消息：
 
 ```json
@@ -412,6 +416,7 @@ Content-Type: application/json
 | `report` | 评估报告 |
 | `review_plan` | 复习计划 |
 | `upload_result` | 题库上传结果 |
+| `session_notice` | 多开页面提示，`message` 为空或缺省时清除提示 |
 | `interview_complete` | 面试结束 |
 | `error` | 错误 |
 
