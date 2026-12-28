@@ -12,4 +12,5 @@ const (
 const (
 	WeakPointMaxAge = 30 * 24 * time.Hour // 薄弱点超过 30 天自动淘汰
 	WeakPointTopN   = 10                  // 出题时只取最弱的 Top N
+	WeakPointAlpha  = 0.3                 // EWMA 中本次主回答得分的权重
 )

@@ -49,7 +49,11 @@ func (m *topicModel) Generate(_ context.Context, msgs []*schema.Message, _ ...mo
 		case strings.HasPrefix(prompt, "请基于以下信息更新候选人画像"):
 			output = "画像"
 		case strings.Contains(prompt, "主考点：MVCC"):
-			output = `{"score":45,"should_follow_up":true,"key_points_missed":["读视图"]}`
+			score := 45
+			if m.secondRun {
+				score = 75
+			}
+			output = fmt.Sprintf(`{"score":%d,"should_follow_up":true,"key_points_missed":["读视图"]}`, score)
 		case strings.Contains(prompt, "主考点：Redis 缓存一致性"):
 			output = `{"score":90}`
 		default:
@@ -99,8 +103,13 @@ func TestTopicsAcrossInterviews(t *testing.T) {
 		if len(p.InterviewHist) != i || !slices.Equal(p.InterviewHist[0].Topics, want) {
 			t.Fatalf("unexpected interview history: %+v", p.InterviewHist)
 		}
-		if i == 2 && (!strings.Contains(m.planningPrompt, "MVCC：历史得分 45") || !strings.Contains(m.planningPrompt, "Redis 缓存一致性") || strings.Contains(m.planningPrompt, "Redis 缓存一致性：历史得分")) {
-			t.Errorf("unexpected planning history: %s", m.planningPrompt)
+		if i == 2 {
+			if !strings.Contains(m.planningPrompt, "MVCC：历史加权分 45.00") || !strings.Contains(m.planningPrompt, "Redis 缓存一致性") || strings.Contains(m.planningPrompt, "Redis 缓存一致性：历史加权分") {
+				t.Errorf("unexpected planning history: %s", m.planningPrompt)
+			}
+			if qa[0].Score != 75 || p.WeakPoints[0].Score != 54 || p.WeakPoints[0].WrongCount != 1 {
+				t.Errorf("raw score %v, weak point %+v", qa[0].Score, p.WeakPoints[0])
+			}
 		}
 	}
 }

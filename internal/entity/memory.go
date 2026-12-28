@@ -16,7 +16,7 @@ type UserProfile struct {
 type WeakPoint struct {
 	Topic      string    `json:"topic"`
 	Skills     []string  `json:"skills,omitempty"` // 用于岗位匹配，不单独计分
-	Score      float64   `json:"score"`            // 最近一次得分
+	Score      float64   `json:"score"`            // 主考点的指数加权移动平均分（EWMA）
 	HitCount   int       `json:"hit_count"`        // 被考察次数
 	WrongCount int       `json:"wrong_count"`      // 答错次数
 	LastSeen   time.Time `json:"last_seen"`
