@@ -1,7 +1,3 @@
-// Package cache 提供进程内缓存实现。
-//
-// 当前业务使用 Redis 作为会话/画像缓存（见 redis 包）；本包预留本地 L1 缓存，
-// MemoryStore 是一个可用的内存版 Store 实现，便于本地开发和测试。
 package cache
 
 import (

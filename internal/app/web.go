@@ -9,19 +9,14 @@ import (
 
 	"interview-agent/internal/agent"
 	"interview-agent/internal/auth"
+	"interview-agent/internal/cache"
 	"interview-agent/internal/config"
 	"interview-agent/internal/graph"
 	"interview-agent/internal/handler"
 	"interview-agent/internal/skill"
-	"interview-agent/internal/storage/redis"
 )
 
-func runWeb(ctx context.Context, deps graph.OrchestratorConfig, redisStore *redis.RedisStore, cfg *config.Config) error {
-	authService, err := auth.NewService(deps.MySQLStore.GetDB(), cfg.JWT.Secret)
-	if err != nil {
-		return err
-	}
-
+func runWeb(ctx context.Context, deps graph.OrchestratorConfig, redisStore *cache.RedisStore, authService *auth.Service, cfg *config.Config) error {
 	registry := skill.NewSkillRegistry()
 	registry.Register(skill.NewQuickQuizSkill(deps.ChatModel, deps.MilvusStore, deps.BM25Manager))
 	registry.Register(skill.NewConceptTutorSkill(deps.ChatModel, deps.MilvusStore, deps.BM25Manager))

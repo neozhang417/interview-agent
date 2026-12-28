@@ -7,7 +7,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/bytedance/sonic"
 	"github.com/cloudwego/eino/schema"
 
 	"interview-agent/internal/agent"
@@ -140,16 +139,8 @@ func (o *Orchestrator) nodeReviewPlan(ctx context.Context, ic *interviewCtx) err
 		Date:         time.Now(),
 		Topics:       ic.report.Topics,
 	}
-	if err := o.longTermMem.AddInterviewRecord(ctx, ic.userID, record); err != nil {
+	if err := o.longTermMem.AddInterviewRecord(ctx, ic.userID, record, ic.report, reviewPlan); err != nil {
 		slog.Warn("更新面试历史失败", "error", err)
-	}
-
-	if o.mysqlStore != nil {
-		reportJSON, _ := sonic.ConfigStd.MarshalToString(ic.report)
-		planJSON, _ := sonic.ConfigStd.MarshalToString(reviewPlan)
-		if err := o.mysqlStore.SaveInterviewRecord(ctx, ic.userID, record, reportJSON, planJSON); err != nil {
-			slog.Warn("保存面试记录失败", "error", err)
-		}
 	}
 
 	ic.cb.OnStageChange("completed", "面试流程全部完成！")

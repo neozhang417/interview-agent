@@ -8,16 +8,16 @@ import (
 
 	goredis "github.com/redis/go-redis/v9"
 
+	"interview-agent/internal/auth"
+	"interview-agent/internal/cache"
 	"interview-agent/internal/config"
 	"interview-agent/internal/const"
+	"interview-agent/internal/dao"
 	"interview-agent/internal/eval"
 	"interview-agent/internal/graph"
 	"interview-agent/internal/loader"
 	"interview-agent/internal/mcp"
 	"interview-agent/internal/rag"
-	"interview-agent/internal/storage"
-	"interview-agent/internal/storage/mysql"
-	"interview-agent/internal/storage/redis"
 )
 
 // Run 默认启动 Web 服务。帮助、题库导入和评估无需启动完整服务。
@@ -62,11 +62,11 @@ func startWeb(ctx context.Context) error {
 		return err
 	}
 
-	mysqlStore, err := mysql.NewMySQLStore(cfg.MySQL.DSN)
+	db, err := dao.OpenMySQL(ctx, cfg.MySQL.DSN)
 	if err != nil {
 		return err
 	}
-	defer mysqlStore.Close()
+	defer db.Close()
 
 	milvusStore, err := config.NewMilvusStore(ctx, cfg, consts.OnlineTopK)
 	if err != nil {
@@ -80,13 +80,14 @@ func startWeb(ctx context.Context) error {
 		defer loader.CloseWebScraper()
 	}
 
-	redisStore := redis.NewRedisStore(rdb)
+	redisStore := cache.NewRedisStore(rdb)
 	deps := graph.OrchestratorConfig{
 		ChatModel:    chatModel,
-		Store:        storage.NewCombinedStore(redisStore, mysqlStore),
+		ProfileDAO:   dao.NewProfileDAO(db),
+		ProfileCache: redisStore,
+		InterviewDAO: dao.NewInterviewDAO(db),
 		MilvusStore:  milvusStore,
 		BM25Manager:  rag.NewBM25Manager(consts.OnlineTopK),
-		MySQLStore:   mysqlStore,
 		RerankerType: cfg.LLM.RerankerType,
 		RerankModel:  cfg.LLM.RerankModel,
 		APIKey:       cfg.LLM.APIKey,
@@ -101,7 +102,8 @@ func startWeb(ctx context.Context) error {
 		}
 	}
 
-	return runWeb(ctx, deps, redisStore, cfg)
+	authService := auth.NewService(dao.NewUserDAO(db), cfg.JWT.Secret)
+	return runWeb(ctx, deps, redisStore, authService, cfg)
 }
 
 func printUsage() {
@@ -114,7 +116,7 @@ func printUsage() {
   eval [flags]      运行 RAG 离线评估（详见 go run . eval -h）
   help              显示帮助
 
-首次运行请在 .env 中配置 DASHSCOPE_API_KEY，再执行 make infra-up 和 make run。
+首次运行请在 .env 中配置 DASHSCOPE_API_KEY，再执行 make infra-up，首次部署执行 make db-init，最后执行 make run。
 通过 Web 前端上传题库可同时更新当前用户的 Milvus 和 BM25 索引。
 `)
 }

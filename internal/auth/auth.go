@@ -5,14 +5,13 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
-	"log/slog"
 	"time"
 	"unicode/utf8"
 
 	"github.com/golang-jwt/jwt/v5"
 	"golang.org/x/crypto/bcrypt"
 
-	"interview-agent/internal/storage/mysql"
+	"interview-agent/internal/dao"
 )
 
 var (
@@ -24,21 +23,13 @@ var (
 
 // Service 认证服务
 type Service struct {
-	users     *mysql.UserDAO
+	users     *dao.UserDAO
 	jwtSecret []byte
 }
 
-// NewService 创建认证服务，自动建表
-func NewService(db *sql.DB, jwtSecret string) (*Service, error) {
-	s := &Service{
-		users:     mysql.NewUserDAO(db),
-		jwtSecret: []byte(jwtSecret),
-	}
-	if err := s.users.Migrate(context.Background()); err != nil {
-		return nil, err
-	}
-	slog.Info("用户表就绪", "component", "auth")
-	return s, nil
+// NewService 创建认证服务。
+func NewService(users *dao.UserDAO, jwtSecret string) *Service {
+	return &Service{users: users, jwtSecret: []byte(jwtSecret)}
 }
 
 // Register 注册新用户，返回 JWT
@@ -53,7 +44,7 @@ func (s *Service) Register(ctx context.Context, username, password string) (stri
 	}
 
 	if err := s.users.Create(ctx, username, string(hash)); err != nil {
-		if errors.Is(err, mysql.ErrDuplicateUser) {
+		if errors.Is(err, dao.ErrDuplicateUser) {
 			return "", ErrUserExists
 		}
 		return "", err

@@ -18,8 +18,8 @@ import (
 	goredis "github.com/redis/go-redis/v9"
 
 	"interview-agent/internal/agent"
+	"interview-agent/internal/cache"
 	"interview-agent/internal/graph"
-	"interview-agent/internal/storage/redis"
 )
 
 func testServerConfig(t *testing.T, m *blockingModel, db *miniredis.Miniredis) *ServerConfig {
@@ -28,7 +28,7 @@ func testServerConfig(t *testing.T, m *blockingModel, db *miniredis.Miniredis) *
 	t.Cleanup(func() { client.Close() })
 	return &ServerConfig{
 		OrchestratorConfig: graph.OrchestratorConfig{ChatModel: m, RerankerType: "none"},
-		RedisStore:         redis.NewRedisStore(client),
+		RedisStore:         cache.NewRedisStore(client),
 	}
 }
 
