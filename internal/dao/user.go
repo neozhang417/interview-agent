@@ -1,4 +1,4 @@
-package mysql
+package dao
 
 import (
 	"context"
@@ -18,18 +18,6 @@ type UserDAO struct {
 // NewUserDAO 创建用户数据访问对象
 func NewUserDAO(db *sql.DB) *UserDAO {
 	return &UserDAO{db: db}
-}
-
-// Migrate 自动创建用户表
-func (d *UserDAO) Migrate(ctx context.Context) error {
-	query := `CREATE TABLE IF NOT EXISTS users (
-		id BIGINT AUTO_INCREMENT PRIMARY KEY,
-		username VARCHAR(64) NOT NULL UNIQUE,
-		password_hash VARCHAR(256) NOT NULL,
-		created_at DATETIME DEFAULT CURRENT_TIMESTAMP
-	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`
-	_, err := d.db.ExecContext(ctx, query)
-	return err
 }
 
 // Create 新增用户

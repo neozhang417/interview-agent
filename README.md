@@ -52,7 +52,7 @@
 | RAG 多路召回 | Milvus 向量检索 + BM25 关键词检索 → RRF 融合 → Rerank（默认 `gte-rerank-v2`，可切 LLM 或关闭） |
 | RAG 质量评估 | Faithfulness / Relevance / Completeness 三维指标；`internal/eval/` 另提供 Recall@K、MRR 离线评估 |
 | 动态难度调节 | 连续答对 ≥2 题升难度，连续答错 ≥2 题降难度；每个阶段从 medium 重新开始 |
-| Agent 记忆 | 短期：Redis 滑动窗口；长期：MySQL 用户画像、薄弱点、面试记录；`CombinedStore` 组合读写 |
+| Agent 记忆 | 本场问答和动态画像保存在内存，长期画像和面试记录保存在 MySQL，Redis 缓存用户画像 |
 | MCP 集成 | Playwright MCP 抓取 JS 渲染的招聘页面；GitHub 搜索为复习计划推荐开源项目 |
 | Skill 技能系统 | `quick_quiz`、`concept_tutor`、`project_highlight`、`tech_compare`，由 `SkillRegistry` 按意图匹配 |
 | 用户认证 | 用户名/密码 + bcrypt 哈希 + JWT（HS256，7 天有效）；WebSocket 通过 `?token=` 鉴权 |
@@ -88,7 +88,7 @@ cp .env.example .env
 DASHSCOPE_API_KEY=sk-你的真实key
 ```
 
-其余地址保持默认即可，它们与 `docker-compose.yml` 的端口一一对应。`.env` 含密钥，不要提交到仓库。
+请核对 `MYSQL_DSN` 中的数据库、端口与本地 Compose 配置一致，并保留 `parseTime=true`。`.env` 含密钥，不要提交到仓库。
 
 ### 3. 启动基础设施
 
@@ -108,6 +108,16 @@ sg docker -c "docker compose up -d --wait"
 # 永久方案：加入 docker 组后重新登录
 sudo usermod -aG docker "$USER"
 ```
+
+首次部署或数据库缺表时，先在项目根目录执行一次初始化。已有四张表的环境直接启动后端即可。
+
+```bash
+make db-init
+```
+
+该命令使用本地 Compose 中的 `mysql` 服务和 `MYSQL_DATABASE`。使用外部 MySQL 时，请先创建目标库，再用有建表权限的账号执行 `mysql -h 主机 -P 端口 -u 用户名 -p 数据库名 < sql/init.sql`。
+
+[sql/init.sql](sql/init.sql) 只创建缺失的表，重复运行会保留现有数据，不会升级已有表结构。服务启动只检查表是否存在。首次使用 `start.sh` 前也需要完成数据库初始化。
 
 ### 4. 编译并启动后端
 
@@ -186,11 +196,8 @@ interview-agent/
 │   │   └── skill/               # 专项练习与辅导
 │   ├── entity/                  # 按业务主题拆分的共享模型
 │   ├── eval/                    # 离线评估命令、数据集、指标和报告
-│   ├── storage/
-│   │   ├── combined.go          # 持久化写入和缓存回填
-│   │   ├── mysql/               # MySQL 数据访问
-│   │   ├── redis/               # 画像、会话缓存和题库文件哈希
-│   │   └── cache/               # 进程内存储
+│   ├── dao/                     # MySQL 连接、用户、画像、面试记录及会话数据访问
+│   ├── cache/                   # Redis 画像、会话、题库文件哈希、页面和面试锁
 │   ├── agent/                   # 7 个 Agent
 │   │   ├── prompts.go           # 渲染面试官的动态上下文
 │   │   ├── chat_agent.go
@@ -219,9 +226,10 @@ interview-agent/
 │   │   └── upload.go
 │   ├── loader/                  # PDF/DOCX/MD 解析、网页抓取、题库解析
 │   ├── mcp/                     # Playwright 网页抓取、GitHub 搜索
-│   ├── memory/                  # 短期/长期记忆 + Store 接口
+│   ├── memory/                  # 短期及长期记忆、画像缓存策略
 │   ├── rag/                     # Embedding、Milvus、BM25、RRF、Rerank
 │   └── skill/                   # 4 个 Skill + 注册中心
+├── sql/init.sql                 # 首次部署时初始化 MySQL 表
 ├── data/
 │   ├── questions/               # 5 个 Markdown 题库（Go/MySQL/Redis/MQ/分布式）
 │   └── eval/                    # 评估数据集、manifest、报告
@@ -264,6 +272,8 @@ interview-agent/
 
 - [web.go](internal/app/web.go) 中的 `runWeb` 添加认证、聊天和 4 个 Skill，随后启动 HTTP 和 WebSocket 服务。
 - `load-data` 和 `eval` 按需加载依赖。`eval --gen-dataset` 只读取本地清单，无需启动数据库或调用模型。
+
+[memory](internal/memory/long_term.go) 负责画像的读写顺序。读取时先查 [缓存](internal/cache/profile.go)，未命中或读取异常时查 [MySQL](internal/dao/profile.go) 并回填。更新时先写 MySQL，成功后更新缓存。完整报告和复习计划由 [InterviewDAO](internal/dao/interview.go) 保存。页面及面试锁独立放在 [cache/lock.go](internal/cache/lock.go)。
 
 ### 第 2 站：HTTP / WebSocket 接入
 
@@ -487,6 +497,7 @@ make web            # 启动 Web 后端（go run . web）
 make build          # 编译到 bin/interview-agent
 make test           # 运行全部测试
 make infra-up       # 启动 Milvus + etcd + MinIO + Redis + MySQL
+make db-init        # 首次部署或缺表时初始化 MySQL
 make infra-down     # 停止基础设施
 make infra-status   # 查看容器状态
 make clean          # 删除 bin/
@@ -610,7 +621,7 @@ LLM_MODEL=qwen-max
 | Rerank | `gte-rerank-v2` | 跨编码器重排（可切 LLM / none） |
 | 向量数据库 | Milvus 2.4.1 | 向量存储与 COSINE 检索 |
 | 关键词检索 | 自实现 BM25 | 与向量检索做 RRF 融合 |
-| 缓存 | Redis 7 | 会话缓存、短期记忆、文件 hash |
+| 缓存 | Redis 7 | 用户画像缓存、页面和面试锁、文件 hash |
 | 持久化 | MySQL 8.0 | 用户、长期记忆、面试记录 |
 | 认证 | bcrypt + JWT HS256 | 注册/登录/WS 鉴权 |
 | 实时通信 | gorilla/websocket | 前端 ↔ 后端双向消息 |

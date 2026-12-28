@@ -2,66 +2,75 @@ package memory
 
 import (
 	"context"
+	"log/slog"
 	"sort"
 	"strings"
 	"sync"
 	"time"
 
 	"interview-agent/common"
+	"interview-agent/internal/cache"
 	"interview-agent/internal/const"
 	"interview-agent/internal/entity"
 )
 
 // LongTermMemory 长期记忆：管理用户画像和面试历史
 type LongTermMemory struct {
-	mu       sync.RWMutex
-	profiles map[string]*entity.UserProfile // userID -> profile
-	store    Store                          // 可选的持久化存储
+	mu         sync.Mutex
+	profiles   ProfileStore
+	cache      ProfileStore
+	cacheStale bool // 本场写缓存失败后先回源，避免下一题读回旧分数
+	interviews InterviewWriter
 }
 
-// NewLongTermMemory 创建长期记忆
-func NewLongTermMemory(store Store) *LongTermMemory {
-	return &LongTermMemory{
-		profiles: make(map[string]*entity.UserProfile),
-		store:    store,
+func NewLongTermMemory(profiles, profileCache ProfileStore, interviews InterviewWriter) *LongTermMemory {
+	if profiles == nil {
+		profiles = cache.NewMemoryStore()
 	}
+	return &LongTermMemory{profiles: profiles, cache: profileCache, interviews: interviews}
 }
 
-// GetProfile 获取用户画像
+// GetProfile 优先读取缓存，未命中或缓存不可用时回源。调用方得到独立快照。
 func (m *LongTermMemory) GetProfile(ctx context.Context, userID string) (*entity.UserProfile, error) {
-	m.mu.RLock()
-	profile, ok := m.profiles[userID]
-	m.mu.RUnlock()
-
-	if ok {
-		return profile, nil
-	}
-
-	// 尝试从持久化存储加载
-	if m.store != nil {
-		profile, err := m.store.LoadProfile(ctx, userID)
-		if err != nil {
-			return nil, err
-		}
-		if profile != nil {
-			m.mu.Lock()
-			m.profiles[userID] = profile
-			m.mu.Unlock()
-			return profile, nil
-		}
-	}
-
-	// 创建新用户画像
-	profile = &entity.UserProfile{
-		UserID:     userID,
-		SkillLevel: make(map[string]string),
-		UpdatedAt:  time.Now(),
-	}
 	m.mu.Lock()
-	m.profiles[userID] = profile
-	m.mu.Unlock()
+	defer m.mu.Unlock()
+	return m.loadProfile(ctx, userID)
+}
 
-	return profile, nil
+func (m *LongTermMemory) loadProfile(ctx context.Context, userID string) (*entity.UserProfile, error) {
+	if m.cache != nil && !m.cacheStale {
+		if p, err := m.cache.LoadProfile(ctx, userID); err == nil && p != nil {
+			return p, nil
+		}
+	}
+	p, err := m.profiles.LoadProfile(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+	if p == nil {
+		return &entity.UserProfile{UserID: userID, SkillLevel: make(map[string]string), UpdatedAt: time.Now()}, nil
+	}
+	m.cacheProfile(ctx, p)
+	return p, nil
+}
+
+func (m *LongTermMemory) cacheProfile(ctx context.Context, profile *entity.UserProfile) {
+	if m.cache == nil {
+		return
+	}
+	err := m.cache.SaveProfile(ctx, profile)
+	m.cacheStale = err != nil
+	if err != nil {
+		slog.Warn("更新画像缓存失败", "error", err)
+	}
+}
+
+func (m *LongTermMemory) saveProfile(ctx context.Context, profile *entity.UserProfile) error {
+	if err := m.profiles.SaveProfile(ctx, profile); err != nil {
+		return err
+	}
+	m.cacheProfile(ctx, profile)
+	return nil
 }
 
 // UpdateWeakPoints 每道主问题只记录一次，技能标签仅用于下次匹配 JD。
@@ -70,12 +79,12 @@ func (m *LongTermMemory) UpdateWeakPoints(ctx context.Context, userID string, to
 	if topic == "" {
 		return nil
 	}
-	profile, err := m.GetProfile(ctx, userID)
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	profile, err := m.loadProfile(ctx, userID)
 	if err != nil {
 		return err
 	}
-	m.mu.Lock()
-	defer m.mu.Unlock()
 
 	now := time.Now()
 	key := common.TopicKey(topic)
@@ -109,32 +118,25 @@ func (m *LongTermMemory) UpdateWeakPoints(ctx context.Context, userID string, to
 
 	profile.UpdatedAt = now
 
-	// 持久化
-	if m.store != nil {
-		return m.store.SaveProfile(ctx, profile)
-	}
-
-	return nil
+	return m.saveProfile(ctx, profile)
 }
 
-// AddInterviewRecord 添加面试记录
-func (m *LongTermMemory) AddInterviewRecord(ctx context.Context, userID string, record entity.InterviewRecord) error {
-	profile, err := m.GetProfile(ctx, userID)
+// AddInterviewRecord 先保存报告，再更新画像摘要，避免写入未落库的面试记录。
+func (m *LongTermMemory) AddInterviewRecord(ctx context.Context, userID string, record entity.InterviewRecord, report *entity.EvaluationReport, plan *entity.ReviewPlan) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	profile, err := m.loadProfile(ctx, userID)
+	if m.interviews != nil {
+		if saveErr := m.interviews.SaveInterviewRecord(ctx, userID, record, report, plan); saveErr != nil {
+			return saveErr
+		}
+	}
 	if err != nil {
 		return err
 	}
-	m.mu.Lock()
-	defer m.mu.Unlock()
-
-	// 与 MySQL 读取顺序一致，最近一场优先。
 	profile.InterviewHist = append([]entity.InterviewRecord{record}, profile.InterviewHist...)
 	profile.UpdatedAt = time.Now()
-
-	if m.store != nil {
-		return m.store.SaveProfile(ctx, profile)
-	}
-
-	return nil
+	return m.saveProfile(ctx, profile)
 }
 
 // ActiveWeakPoints 过滤过期记录并按分数排序，调用方根据岗位筛选后再截取 Top N。

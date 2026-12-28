@@ -1,4 +1,4 @@
-.PHONY: run web build test infra-up infra-down infra-status clean
+.PHONY: run web build test infra-up db-init infra-down infra-status clean
 
 # 默认启动 Web 后端
 run:
@@ -20,6 +20,10 @@ test:
 # 启动基础设施（Milvus + etcd + MinIO + Redis + MySQL），等待 healthy
 infra-up:
 	docker compose up -d --wait
+
+# 仅首次部署或缺表时执行，连接本地 Compose 的 MySQL
+db-init:
+	docker compose exec -T mysql sh -ec 'MYSQL_PWD="$$MYSQL_ROOT_PASSWORD" mysql --default-character-set=utf8mb4 -uroot "$$MYSQL_DATABASE"' < sql/init.sql
 
 # 停止基础设施
 infra-down:
